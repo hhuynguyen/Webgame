@@ -5,7 +5,10 @@
   "version": "1.0.0",
   "description": "Bluffing card game for 2-6 players: claim any role, challenge liars, block, assassinate and stage a coup. Last player with influence wins.",
   "wasm": "game.wasm",
-  "canvas": { "width": 1280, "height": 720 },
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
   "maxPlayers": 6,
   "thumbnail": "assets/back.jpg",
   "assets": [
@@ -17,6 +20,19 @@
     "assets/contessa.jpg",
     "assets/inquisitor.jpg",
     "assets/coin.png",
-    "assets/coin-eagle.png"
+    "assets/coin-eagle.png",
+    "assets/table.svg"
+  ],
+  "tags": [
+    "Card",
+    "Bluff"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "label": "Click to act"
+    }
   ]
 }

@@ -1,7 +1,7 @@
 // Quyền Lực Ngầm: a bluffing card game for 2-6 players (ABI v1 + reliable messages).
 // Player 0 is the dealer and runs the rules; everyone else only renders and sends intents.
 import {
-  dealerDebugAlive, dealerDebugCoins, dealerDebugDeck, dealerDebugDeckRole, dealerDebugLoser,
+  dealerDebugAlive, dealerDebugCoins, dealerDebugDeck, dealerDebugDeckRole, dealerDebugLoser, dealerDebugClaimant,
   dealerDebugPhase, dealerDebugRevealed, dealerDebugRole, dealerDebugSeq, dealerDebugSetCoins,
   dealerDebugSetHand, dealerDebugSetTurn, dealerDebugTurn, dealerDebugWinner, dealerHandle,
   dealerInit, dealerUpdate,
@@ -90,6 +90,7 @@ export function debug_deck(): i32 { return dealerDebugDeck(); }
 export function debug_deck_role(i: i32): i32 { return dealerDebugDeckRole(i); }
 export function debug_winner(): i32 { return dealerDebugWinner(); }
 export function debug_loser(): i32 { return dealerDebugLoser(); }
+export function debug_claimant(): i32 { return dealerDebugClaimant(); }
 export function debug_view_phase(): i32 { return viewDebugPhase(); }
 export function debug_view_role(p: i32, c: i32): i32 { return viewDebugRole(p, c); }
 export function debug_view_coins(p: i32): i32 { return viewDebugCoins(p); }

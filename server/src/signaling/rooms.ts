@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
+import { ICE_SERVERS } from '../config.js';
 import type {
   ClientMessage,
   RoomState,
@@ -10,6 +11,9 @@ import type {
 } from '../protocol.js';
 import { verifyToken } from '../routes/auth.js';
 import { isRecord } from '../util.js';
+import { encodeRelayFrame, parseRelayFrame, toBuffer } from './relay.js';
+import { SocialHub, type SocialRequest } from './social.js';
+import { RateLimiter, type Client } from './types.js';
 
 const WS_PATH = '/ws';
 const MAX_PAYLOAD_BYTES = 64 * 1024;
@@ -17,14 +21,10 @@ const AUTH_TIMEOUT_MS = 5_000;
 const HEARTBEAT_MS = 30_000;
 const MAX_ROOMS = 200;
 const ROOM_NAME_MAX = 32;
-
-interface Client {
-  readonly ws: WebSocket;
-  readonly peerId: string;
-  username: string | null;
-  roomId: string | null;
-  alive: boolean;
-}
+const CHAT_INPUT_MAX = 2000; // raw text accepted before trimming to the chat limit
+// A relayed peer pair streams ~10 KB/s in a real-time game; allow generous bursts.
+const RELAY_BYTES_PER_SEC = 256 * 1024;
+const RELAY_MAX_BUFFERED = 1024 * 1024;
 
 interface Room {
   readonly id: string;
@@ -94,6 +94,38 @@ function parseClientMessage(raw: RawData): ClientMessage | null {
       return typeof data.to === 'string' && payload ? { type: 'signal', to: data.to, payload } : null;
     }
     default:
+      return parseSocialRequest(data);
+  }
+}
+
+function isUserId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+function parseSocialRequest(data: Record<string, unknown>): SocialRequest | null {
+  switch (data.type) {
+    case 'chat_send':
+      return (data.channel === 'global' || data.channel === 'room')
+        && typeof data.text === 'string' && data.text.length <= CHAT_INPUT_MAX
+        ? { type: 'chat_send', channel: data.channel, text: data.text }
+        : null;
+    case 'dm_send':
+      return isUserId(data.toUserId) && typeof data.text === 'string' && data.text.length <= CHAT_INPUT_MAX
+        ? { type: 'dm_send', toUserId: data.toUserId, text: data.text }
+        : null;
+    case 'dm_history':
+    case 'dm_read':
+    case 'friend_remove':
+      return isUserId(data.userId) ? { type: data.type, userId: data.userId } : null;
+    case 'friend_request':
+      return typeof data.username === 'string' && data.username.length <= 64
+        ? { type: 'friend_request', username: data.username }
+        : null;
+    case 'friend_respond':
+      return isUserId(data.userId) && typeof data.accept === 'boolean'
+        ? { type: 'friend_respond', userId: data.userId, accept: data.accept }
+        : null;
+    default:
       return null;
   }
 }
@@ -137,6 +169,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
   });
   const clients = new Set<Client>();
   const rooms = new Map<string, Room>();
+  const social = new SocialHub({ send, getRoom: (id) => rooms.get(id) });
 
   const roomList = (): RoomSummary[] => [...rooms.values()].map(toRoomSummary);
 
@@ -158,6 +191,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
 
     room.members = room.members.filter((m) => m !== client);
     send(client, { type: 'room_left' });
+    social.onRoomChanged(client);
 
     if (room.members.length === 0) {
       rooms.delete(room.id);
@@ -176,6 +210,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
     client.roomId = room.id;
     broadcastRoom(room, { type: 'room_state', room: toRoomState(room) });
     broadcastLobby();
+    social.onRoomChanged(client);
   }
 
   function handleMessage(client: Client, message: ClientMessage): void {
@@ -187,9 +222,17 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
         client.ws.close(4001, 'Unauthorized');
         return;
       }
+      client.userId = user.id;
       client.username = user.username;
-      send(client, { type: 'auth_ok', peerId: client.peerId, username: user.username });
+      send(client, {
+        type: 'auth_ok',
+        peerId: client.peerId,
+        userId: user.id,
+        username: user.username,
+        iceServers: ICE_SERVERS,
+      });
       send(client, { type: 'rooms', rooms: roomList() });
+      social.onAuth(client);
       return;
     }
 
@@ -256,18 +299,39 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
         broadcastRoom(room, { type: 'room_state', room: state });
         broadcastRoom(room, { type: 'game_start', players: state.members });
         broadcastLobby();
+        for (const member of room.members) social.onRoomChanged(member);
         return;
       }
+
+      default:
+        social.handle(client, message);
+        return;
     }
+  }
+
+  /** Forwards a binary game packet to a room-mate whose WebRTC link could not open. */
+  function handleRelay(client: Client, data: Buffer): void {
+    if (!client.username || !client.roomId) return;
+    const frame = parseRelayFrame(data);
+    if (!frame || !client.relayLimit.take(data.length)) return;
+    const room = rooms.get(client.roomId);
+    const target = room?.members.find((m) => m.peerId === frame.peerId);
+    if (!target || target === client || target.ws.readyState !== WebSocket.OPEN) return;
+    if (target.ws.bufferedAmount > RELAY_MAX_BUFFERED) return; // drop rather than queue
+    target.ws.send(encodeRelayFrame(frame.kind, client.peerId, frame.payload), { binary: true });
   }
 
   wss.on('connection', (ws) => {
     const client: Client = {
       ws,
       peerId: crypto.randomUUID(),
+      userId: null,
       username: null,
       roomId: null,
       alive: true,
+      chatLimit: new RateLimiter(5, 1),
+      socialLimit: new RateLimiter(20, 0.5),
+      relayLimit: new RateLimiter(RELAY_BYTES_PER_SEC, RELAY_BYTES_PER_SEC),
     };
     clients.add(client);
 
@@ -280,7 +344,11 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
     });
 
     ws.on('message', (raw, isBinary) => {
-      const message = isBinary ? null : parseClientMessage(raw);
+      if (isBinary) {
+        handleRelay(client, toBuffer(raw));
+        return;
+      }
+      const message = parseClientMessage(raw);
       if (!message) return send(client, { type: 'error', message: 'Malformed message' });
       handleMessage(client, message);
     });
@@ -288,6 +356,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
     ws.on('close', () => {
       clearTimeout(authTimer);
       leaveRoom(client);
+      social.onClose(client);
       clients.delete(client);
     });
 

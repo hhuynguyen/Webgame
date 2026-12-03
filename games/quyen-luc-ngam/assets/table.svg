@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <!-- Card room backdrop for Quyền Lực Ngầm: damask wall, lamp light, oval wooden table with felt. -->
+  <defs>
+    <radialGradient id="room" cx="480" cy="300" r="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3a1f17"/>
+      <stop offset="0.45" stop-color="#1d100c"/>
+      <stop offset="1" stop-color="#060304"/>
+    </radialGradient>
+    <pattern id="damask" width="96" height="96" patternUnits="userSpaceOnUse">
+      <g fill="#d6ae5c" opacity="0.07">
+        <path d="M48 10 C60 26 60 36 48 48 C36 36 36 26 48 10Z"/>
+        <path d="M48 86 C60 70 60 60 48 48 C36 60 36 70 48 86Z"/>
+        <path d="M10 48 C26 36 36 36 48 48 C36 60 26 60 10 48Z"/>
+        <path d="M86 48 C70 36 60 36 48 48 C60 60 70 60 86 48Z"/>
+        <circle cx="0" cy="0" r="5"/><circle cx="96" cy="0" r="5"/>
+        <circle cx="0" cy="96" r="5"/><circle cx="96" cy="96" r="5"/>
+      </g>
+      <circle cx="48" cy="48" r="3" fill="#d6ae5c" opacity="0.12"/>
+    </pattern>
+    <radialGradient id="lamp" cx="480" cy="250" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffcf7a" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ff9e4a" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#ff9e4a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a4421"/>
+      <stop offset="0.45" stop-color="#4e2611"/>
+      <stop offset="1" stop-color="#25110a"/>
+    </linearGradient>
+    <linearGradient id="rimShine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe2b0" stop-opacity="0.55"/>
+      <stop offset="0.25" stop-color="#ffe2b0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="felt" cx="480" cy="270" r="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#23805c"/>
+      <stop offset="0.55" stop-color="#145a40"/>
+      <stop offset="1" stop-color="#08291d"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6dc8c"/>
+      <stop offset="0.5" stop-color="#b8862e"/>
+      <stop offset="1" stop-color="#f0cd70"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="560" cy="330" r="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0.55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.75"/>
+    </radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="inset" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="feltGrain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.75  0 0 0 0 0.95  0 0 0 0 0.8  0.55 0 0 0 -0.2"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="woodGrain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.12" numOctaves="3" seed="5"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.05  0 0 0 0 0.02  0 0 1.1 0 -0.35"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <clipPath id="feltClip">
+      <ellipse cx="480" cy="300" rx="434" ry="246"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#room)"/>
+  <rect width="1280" height="720" fill="url(#damask)"/>
+  <!-- Wainscot below the table line. -->
+  <rect y="560" width="1280" height="160" fill="#0b0605" opacity="0.55"/>
+  <rect y="560" width="1280" height="2" fill="#d6ae5c" opacity="0.15"/>
+  <rect width="1280" height="720" fill="url(#lamp)"/>
+
+  <!-- Table shadow on the floor. -->
+  <ellipse cx="486" cy="326" rx="470" ry="270" fill="#000" opacity="0.75" filter="url(#soft)"/>
+
+  <!-- Wooden rim. -->
+  <ellipse cx="480" cy="300" rx="462" ry="274" fill="url(#wood)"/>
+  <ellipse cx="480" cy="300" rx="462" ry="274" fill="#000" filter="url(#woodGrain)"/>
+  <ellipse cx="480" cy="300" rx="458" ry="270" fill="none" stroke="url(#rimShine)" stroke-width="8"/>
+  <ellipse cx="480" cy="300" rx="462" ry="274" fill="none" stroke="#120804" stroke-width="2"/>
+
+  <!-- Brass inlay. -->
+  <ellipse cx="480" cy="300" rx="442" ry="254" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <ellipse cx="480" cy="300" rx="437" ry="249" fill="none" stroke="#3b2408" stroke-width="1.5"/>
+
+  <!-- Felt. -->
+  <ellipse cx="480" cy="300" rx="434" ry="246" fill="url(#felt)"/>
+  <ellipse cx="480" cy="300" rx="434" ry="246" fill="#000" filter="url(#feltGrain)" opacity="0.5"/>
+  <g clip-path="url(#feltClip)">
+    <ellipse cx="480" cy="300" rx="434" ry="246" fill="none" stroke="#000" stroke-width="44" opacity="0.55" filter="url(#inset)"/>
+  </g>
+
+  <!-- Gold tooling on the felt. -->
+  <ellipse cx="480" cy="300" rx="392" ry="212" fill="none" stroke="#e8c770" stroke-width="1.5" stroke-dasharray="2 7" opacity="0.35"/>
+  <ellipse cx="480" cy="300" rx="380" ry="202" fill="none" stroke="#e8c770" stroke-width="1" opacity="0.18"/>
+  <g fill="#e8c770" opacity="0.4">
+    <path d="M480 92 l7 8 -7 8 -7 -8z"/>
+    <path d="M480 492 l7 8 -7 8 -7 -8z"/>
+    <path d="M92 300 l8 -7 8 7 -8 7z"/>
+    <path d="M852 300 l8 -7 8 7 -8 7z"/>
+  </g>
+
+  <!-- Faint crest under the play area. -->
+  <g transform="translate(480 300)" fill="none" stroke="#f3d98a" stroke-width="2" opacity="0.07">
+    <path d="M-70 18 L-80 -36 L-40 -8 L0 -52 L40 -8 L80 -36 L70 18 Z"/>
+    <path d="M-74 32 H74"/>
+    <circle cx="0" cy="-60" r="8"/>
+    <path d="M-110 40 C-150 0 -150 -50 -120 -84 M110 40 C150 0 150 -50 120 -84"/>
+  </g>
+
+  <!-- Light pool over the felt, then the room vignette. -->
+  <ellipse cx="480" cy="270" rx="330" ry="160" fill="#fff4d6" opacity="0.06" filter="url(#soft)"/>
+  <rect width="1280" height="720" fill="url(#vignette)"/>
+</svg>

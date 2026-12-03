@@ -8,9 +8,9 @@ import {
   EV_DECLARE, EV_ELIMINATED, EV_EXAMINE, EV_EXAMINE_RETURN, EV_EXCHANGE, EV_FORCE_SWAP, EV_LOSE,
   EV_NONE, EV_START, EV_SWAP, EV_TRUTH, EV_TURN, EV_WIN, F_ALIVE, F_REVEALED0, F_REVEALED1,
   MAX_PLAYERS, MSG_ACTION, MSG_BLOCK, MSG_CHALLENGE, MSG_DECIDE, MSG_EXCHANGE, MSG_HELLO, MSG_LOSE,
-  MSG_PASS, MSG_SHOW, MSG_START, MSG_STATE, MUST_COUP_COINS, NOBODY, PH_ACTION, PH_BLOCK,
+  MAX_COINS, MSG_PASS, MSG_PROVE, MSG_SHOW, MSG_START, MSG_STATE, MUST_COUP_COINS, NOBODY, PH_ACTION, PH_BLOCK,
   PH_BLOCK_CHALLENGE, PH_CHALLENGE, PH_EXAMINE_DECIDE, PH_EXAMINE_SHOW, PH_EXCHANGE, PH_LOBBY,
-  PH_LOSE, PH_OVER, PH_REVEAL, R_AMBASSADOR, R_DUKE, R_INQUISITOR, S_ACTION, S_BLOCKER,
+  PH_LOSE, PH_OVER, PH_PROVE, PH_REVEAL, R_AMBASSADOR, R_DUKE, R_INQUISITOR, S_ACTION, S_BLOCKER,
   S_CHALLENGER, S_CLAIM_ROLE, S_CLAIMANT, S_COUNT, S_DECK, S_ELIGIBLE, S_EV, S_EV_A, S_EV_AMOUNT,
   S_EV_B, S_EV_CARD, S_EV_ROLE, S_KEEP, S_LEN, S_LOSE_CAUSE, S_LOSER, S_PASSED, S_PHASE,
   S_PLAYERS, S_POOL, S_POOL_COUNT, S_READY, S_SEQ, S_SHOWN_CARD, S_SHOWN_ROLE, S_TARGET,
@@ -26,6 +26,7 @@ const T_REVEAL_CHALLENGE: f32 = 1300;
 const T_REVEAL_RESULT: f32 = 2300;
 const T_LOSE: f32 = 25000;
 const T_LOSE_AUTO: f32 = 1000;
+const T_PROVE: f32 = 20000;
 const T_EXCHANGE: f32 = 40000;
 const T_EXAMINE: f32 = 20000;
 
@@ -60,6 +61,7 @@ let challenger: i32 = NOBODY;
 let challengeOnBlock: bool = false;
 let revealStage: i32 = 0;
 let revealCard: i32 = -1;
+let revealTruth: bool = false;
 let blocker: i32 = NOBODY;
 let blockRole: i32 = 0;
 let loser: i32 = NOBODY;
@@ -222,6 +224,7 @@ function flush(): void {
 }
 
 function give(from: i32, to: i32, amount: i32): void {
+  if (to != TREASURY) amount = min(amount, MAX_COINS - coins[to]);
   if (amount <= 0) return;
   if (from != TREASURY) coins[from] -= amount;
   if (to != TREASURY) coins[to] += amount;
@@ -433,30 +436,45 @@ function startChallenge(from: i32): void {
 
 function revealTick(): void {
   if (revealStage == 0) {
-    revealCard = -1;
-    for (let c = 0; c < 2; c++) {
-      if (revealCard < 0 && !revealed[claimant * 2 + c] && hand[claimant * 2 + c] == claimRole) revealCard = c;
-    }
-    revealStage = 1;
-    timerMs = T_REVEAL_RESULT;
-    timerTotalMs = T_REVEAL_RESULT;
-    if (revealCard >= 0) {
-      emit(EV_TRUTH, claimant, challenger, claimRole, 0, revealCard);
-    } else {
-      emit(EV_BLUFF, claimant, challenger, claimRole, 0, 0);
-      // A failed Assassin claim refunds the 3 coins; a Contessa block does not.
-      if (!challengeOnBlock && action == A_ASSASSINATE) give(TREASURY, turn, actionCost(action));
-    }
+    // With one card left there is nothing to choose.
+    if (hiddenCount(claimant) == 1) proveCard(firstHidden(claimant));
+    else setPhase(PH_PROVE, T_PROVE);
     return;
   }
-  if (revealCard >= 0) {
+  if (revealTruth) {
     // The truthful claimant shuffles the proven card back and draws a new one.
     replaceCard(claimant, revealCard);
     emit(EV_SWAP, claimant, NOBODY, 0, 0, revealCard);
     startLose(challenger, CAUSE_CHALLENGE, challengeOnBlock ? NEXT_BLOCK_OK : NEXT_ACTION_OK);
   } else {
-    startLose(claimant, CAUSE_BLUFF, challengeOnBlock ? NEXT_BLOCK_FAIL : NEXT_ACTION_FAIL);
+    // The card turned over to answer the challenge is the influence lost.
+    loseCause = CAUSE_BLUFF;
+    loseNext = challengeOnBlock ? NEXT_BLOCK_FAIL : NEXT_ACTION_FAIL;
+    loseCard(claimant, revealCard);
   }
+}
+
+/** The challenged claimant turns card `c` over: it either proves the claim or is lost. */
+function proveCard(c: i32): void {
+  revealCard = c;
+  revealTruth = hand[claimant * 2 + c] == claimRole;
+  revealStage = 1;
+  setPhase(PH_REVEAL, T_REVEAL_RESULT);
+  if (revealTruth) {
+    emit(EV_TRUTH, claimant, challenger, claimRole, 0, c);
+  } else {
+    emit(EV_BLUFF, claimant, challenger, claimRole, hand[claimant * 2 + c], c);
+    // A failed Assassin claim refunds the 3 coins; a Contessa block does not.
+    if (!challengeOnBlock && action == A_ASSASSINATE) give(TREASURY, turn, actionCost(action));
+  }
+}
+
+/** Timeout default: show the claimed role if it is in hand, else the first hidden card. */
+function bestProof(p: i32): i32 {
+  for (let c = 0; c < 2; c++) {
+    if (!revealed[p * 2 + c] && hand[p * 2 + c] == claimRole) return c;
+  }
+  return firstHidden(p);
 }
 
 /** Every eligible player passed (or the window timed out). */
@@ -552,6 +570,9 @@ export function dealerHandle(from: i32, ptr: usize, len: i32): void {
     passed = 0;
     setPhase(PH_BLOCK_CHALLENGE, T_RESPOND);
     emit(EV_BLOCK, from, turn, a, 0, 0);
+  } else if (type == MSG_PROVE) {
+    if (phase != PH_PROVE || from != claimant || a > 1 || revealed[from * 2 + a]) return;
+    proveCard(a);
   } else if (type == MSG_LOSE) {
     if (phase != PH_LOSE || from != loser || a > 1 || revealed[from * 2 + a]) return;
     loseCard(from, a);
@@ -610,6 +631,8 @@ function onTimeout(): void {
     windowClosed();
   } else if (phase == PH_REVEAL) {
     revealTick();
+  } else if (phase == PH_PROVE) {
+    proveCard(bestProof(claimant));
   } else if (phase == PH_LOSE) {
     loseCard(loser, firstHidden(loser));
   } else if (phase == PH_EXCHANGE) {
@@ -666,6 +689,9 @@ export function dealerDebugWinner(): i32 {
 }
 export function dealerDebugLoser(): i32 {
   return loser;
+}
+export function dealerDebugClaimant(): i32 {
+  return claimant;
 }
 export function dealerDebugDeckRole(i: i32): i32 {
   return deck[i];

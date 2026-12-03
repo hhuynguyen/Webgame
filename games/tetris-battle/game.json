@@ -5,6 +5,53 @@
   "version": "2.0.0",
   "description": "Up to 4-player P2P Tetris Battle: SRS, T-Spin and all-spins, combo, back-to-back and perfect clear attacks. Solo practice when alone.",
   "wasm": "game.wasm",
-  "canvas": { "width": 860, "height": 500 },
-  "maxPlayers": 4
+  "canvas": {
+    "width": 860,
+    "height": 500
+  },
+  "maxPlayers": 4,
+  "tags": [
+    "Puzzle",
+    "Arcade"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "A",
+        "D"
+      ],
+      "label": "Move"
+    },
+    {
+      "keys": [
+        "S"
+      ],
+      "label": "Soft drop"
+    },
+    {
+      "keys": [
+        "Space"
+      ],
+      "label": "Hard drop"
+    },
+    {
+      "keys": [
+        "W",
+        "X"
+      ],
+      "label": "Rotate"
+    },
+    {
+      "keys": [
+        "Z"
+      ],
+      "label": "Rotate CCW"
+    },
+    {
+      "keys": [
+        "C"
+      ],
+      "label": "Hold"
+    }
+  ]
 }

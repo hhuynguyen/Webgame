@@ -15,6 +15,7 @@ export const R_INQUISITOR: i32 = 6;
 export const IMG_BACK: i32 = 0;
 export const IMG_COIN: i32 = 7;
 export const IMG_COIN_EAGLE: i32 = 8;
+export const IMG_TABLE: i32 = 9;
 export const COPIES_PER_ROLE: i32 = 3;
 export const DECK_SIZE: i32 = 15;
 
@@ -33,6 +34,8 @@ export const ACTION_COUNT: i32 = 9;
 export const COUP_COST: i32 = 7;
 export const ASSASSINATE_COST: i32 = 3;
 export const MUST_COUP_COINS: i32 = 10;
+// House rule: nobody may hold more than this; extra income stays in the treasury.
+export const MAX_COINS: i32 = 10;
 
 // Phases.
 export const PH_LOBBY: i32 = 0;
@@ -46,6 +49,7 @@ export const PH_EXCHANGE: i32 = 7; // actor picks cards to keep
 export const PH_EXAMINE_SHOW: i32 = 8; // target picks the card the Inquisitor sees
 export const PH_EXAMINE_DECIDE: i32 = 9; // Inquisitor returns it or forces a swap
 export const PH_OVER: i32 = 10;
+export const PH_PROVE: i32 = 11; // the challenged claimant picks which card to turn over
 
 // Events: each state message carries at most one, and every view plays its effect.
 export const EV_NONE: i32 = 0;
@@ -55,7 +59,7 @@ export const EV_DECLARE: i32 = 3; // a = actor, b = target, role = action, amoun
 export const EV_COINS: i32 = 4; // a = from (255 treasury), b = to (255 treasury), amount
 export const EV_CHALLENGE: i32 = 5; // a = challenger, b = claimant, role
 export const EV_TRUTH: i32 = 6; // a = claimant, b = challenger, role, card
-export const EV_BLUFF: i32 = 7; // a = claimant, b = challenger, role
+export const EV_BLUFF: i32 = 7; // a = claimant, b = challenger, role, amount = shown role, card
 export const EV_SWAP: i32 = 8; // a = player, card (returned to the deck, redrawn)
 export const EV_BLOCK: i32 = 9; // a = blocker, b = actor, role
 export const EV_BLOCKED: i32 = 10; // a = actor
@@ -87,6 +91,7 @@ export const MSG_EXCHANGE: i32 = 7; // a = keep mask over the pool
 export const MSG_SHOW: i32 = 8; // a = card index
 export const MSG_DECIDE: i32 = 9; // a = 1 to force a swap
 export const MSG_START: i32 = 10; // dealer only, a = variant
+export const MSG_PROVE: i32 = 11; // a = card index turned over to answer a challenge
 export const MSG_STATE: i32 = 20; // dealer -> player
 export const INTENT_LEN: i32 = 5;
 

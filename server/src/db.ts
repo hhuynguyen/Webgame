@@ -25,6 +25,28 @@ CREATE TABLE IF NOT EXISTS users (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- One row per direction. A pending request is (requester, target, 'pending');
+-- accepting turns it into two 'accepted' rows.
+CREATE TABLE IF NOT EXISTS friendships (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, friend_id)
+);
+CREATE INDEX IF NOT EXISTS friendships_friend ON friendships(friend_id, status);
+
+CREATE TABLE IF NOT EXISTS direct_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  read INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS dm_pair ON direct_messages(sender_id, recipient_id, id);
+CREATE INDEX IF NOT EXISTS dm_unread ON direct_messages(recipient_id, read);
+
 CREATE TABLE IF NOT EXISTS games (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -37,6 +59,7 @@ CREATE TABLE IF NOT EXISTS games (
 export const db = new Database(path.join(DATA_DIR, 'hub.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
+db.pragma('foreign_keys = ON');
 // Keep the page cache small (in KiB when negative) to respect the RAM budget.
 db.pragma('cache_size = -1024');
 db.exec(SCHEMA);

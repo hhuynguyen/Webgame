@@ -81,6 +81,59 @@ export type SignalPayload =
   | { kind: 'description'; description: SessionDescription }
   | { kind: 'candidate'; candidate: IceCandidate };
 
+// ---------- Social: presence, friends, chat ----------
+
+export type PresenceStatus = 'lobby' | 'room' | 'playing';
+
+export interface OnlineUser {
+  userId: number;
+  username: string;
+  status: PresenceStatus;
+  /** Set while the user is in a room (open or playing). */
+  roomId: string | null;
+  gameId: string | null;
+}
+
+export type ChatChannel = 'global' | 'room';
+
+export interface ChatMessage {
+  id: number;
+  channel: ChatChannel;
+  fromUserId: number;
+  from: string;
+  text: string;
+  /** Unix time in ms. */
+  at: number;
+}
+
+export interface DirectMessage {
+  id: number;
+  fromUserId: number;
+  toUserId: number;
+  text: string;
+  at: number;
+}
+
+export type FriendState = 'friend' | 'incoming' | 'outgoing';
+
+export interface FriendEntry {
+  userId: number;
+  username: string;
+  state: FriendState;
+  /** Unread direct messages from this friend. */
+  unread: number;
+}
+
+/** RTCIceServer subset the server may hand out (STUN/TURN). */
+export interface IceServerConfig {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
+// Relay frames (binary WebSocket messages) and limits live in signaling/relay.ts and
+// client/src/api/relay.ts: this module stays type-only so the client can `export type *` it.
+
 export type ClientMessage =
   | { type: 'auth'; token: string }
   | { type: 'list_rooms' }
@@ -88,13 +141,29 @@ export type ClientMessage =
   | { type: 'join_room'; roomId: string }
   | { type: 'leave_room' }
   | { type: 'signal'; to: string; payload: SignalPayload }
-  | { type: 'start_game' };
+  | { type: 'start_game' }
+  | { type: 'chat_send'; channel: ChatChannel; text: string }
+  | { type: 'dm_send'; toUserId: number; text: string }
+  | { type: 'dm_history'; userId: number }
+  | { type: 'dm_read'; userId: number }
+  | { type: 'friend_request'; username: string }
+  | { type: 'friend_respond'; userId: number; accept: boolean }
+  | { type: 'friend_remove'; userId: number };
 
 export type ServerMessage =
-  | { type: 'auth_ok'; peerId: string; username: string }
+  | { type: 'auth_ok'; peerId: string; userId: number; username: string; iceServers: IceServerConfig[] }
   | { type: 'rooms'; rooms: RoomSummary[] }
   | { type: 'room_state'; room: RoomState }
   | { type: 'room_left' }
   | { type: 'signal'; from: string; payload: SignalPayload }
   | { type: 'game_start'; players: PeerInfo[] }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'notice'; message: string }
+  | { type: 'online_users'; users: OnlineUser[] }
+  | { type: 'presence'; user: OnlineUser }
+  | { type: 'presence_off'; userId: number }
+  | { type: 'chat_history'; messages: ChatMessage[] }
+  | { type: 'chat'; message: ChatMessage }
+  | { type: 'friends'; friends: FriendEntry[] }
+  | { type: 'dm'; message: DirectMessage }
+  | { type: 'dm_history'; userId: number; messages: DirectMessage[] };

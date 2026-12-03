@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { IceServerConfig } from './protocol.js';
+import { isRecord } from './util.js';
 
 // Resolves to the server package root from both src/ (tsx) and dist/ (compiled).
 const SERVER_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -33,3 +35,37 @@ function loadJwtSecret(): string {
 }
 
 export const JWT_SECRET = loadJwtSecret();
+
+const DEFAULT_ICE_SERVERS: IceServerConfig[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+
+function isIceServer(value: unknown): value is IceServerConfig {
+  if (!isRecord(value)) return false;
+  const { urls, username, credential } = value;
+  const urlsOk = typeof urls === 'string' || (Array.isArray(urls) && urls.every((u) => typeof u === 'string'));
+  return urlsOk
+    && (username === undefined || typeof username === 'string')
+    && (credential === undefined || typeof credential === 'string');
+}
+
+/**
+ * STUN/TURN servers handed to clients. Set ICE_SERVERS to a JSON array to add a TURN server, e.g.
+ * [{"urls":"turn:turn.example.com:3478","username":"u","credential":"p"}].
+ * Without TURN, peers that cannot reach each other fall back to the WebSocket relay.
+ */
+function loadIceServers(): IceServerConfig[] {
+  const raw = process.env.ICE_SERVERS;
+  if (!raw) return DEFAULT_ICE_SERVERS;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every(isIceServer)) return parsed;
+  } catch {
+    // fall through
+  }
+  console.warn('[config] ICE_SERVERS is not a valid JSON array of ICE servers, using defaults');
+  return DEFAULT_ICE_SERVERS;
+}
+
+export const ICE_SERVERS = loadIceServers();

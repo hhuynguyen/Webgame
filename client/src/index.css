@@ -1,7 +1,157 @@
 @import "tailwindcss";
 
-html,
-body,
-#root {
-  height: 100%;
+/*
+ * Design tokens. Tailwind v4 is CSS-first: this file replaces tailwind.config.js.
+ * Semantic colors are CSS variables swapped by the `.dark` class on <html>,
+ * then exposed to Tailwind via `@theme inline` (bg-surface, text-heading, ...).
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  /* Surfaces */
+  --base: #f8fafc;
+  --surface: #ffffff;
+  --surface-glass: rgb(255 255 255 / 0.72);
+  --elevated: #f1f5f9;
+  --line: rgb(0 0 0 / 0.06);
+  --line-strong: rgb(0 0 0 / 0.12);
+  /* Text (all >= 4.5:1 on --base and --surface) */
+  --heading: #0f172a;
+  --body: #475569;
+  --muted: #64748b;
+  /* Brand */
+  --primary: #6366f1; /* decorative: glow, rings, icons */
+  --primary-ink: #4f46e5; /* primary used as text */
+  --primary-solid: #4f46e5; /* button fill, white label 6.3:1 */
+  --primary-rgb: 99 102 241;
+  --accent: #0891b2;
+  --mint: #059669;
+  --mint-ink: #047857;
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(148 163 184 / 0.18);
+}
+
+.dark {
+  color-scheme: dark;
+  --base: #09090b;
+  --surface: #121215;
+  --surface-glass: rgb(18 18 21 / 0.8);
+  --elevated: #1c1c21;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.14);
+  --heading: #fafafa;
+  --body: #a1a1aa;
+  --muted: #80808a;
+  --primary: #8b5cf6;
+  --primary-ink: #a78bfa;
+  --primary-solid: #7c3aed;
+  --primary-rgb: 139 92 246;
+  --accent: #06b6d4;
+  --mint: #10b981;
+  --mint-ink: #34d399;
+  --card-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+}
+
+@theme inline {
+  --color-app: var(--base);
+  --color-surface: var(--surface);
+  --color-glass: var(--surface-glass);
+  --color-elevated: var(--elevated);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-heading: var(--heading);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-solid: var(--primary-solid);
+  --color-accent: var(--accent);
+  --color-mint: var(--mint);
+  --color-mint-ink: var(--mint-ink);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-glow: 0 0 20px rgb(var(--primary-rgb) / 0.3);
+  --shadow-glow-lg: 0 0 36px rgb(var(--primary-rgb) / 0.45);
+}
+
+@theme {
+  /* Telemetry & game state: same in both modes */
+  --color-net-good: #22c55e;
+  --color-net-mid: #f59e0b;
+  --color-net-bad: #f43f5e;
+  --color-host: #eab308;
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-drift: drift 14s linear infinite;
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes drift {
+    from { transform: translateY(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    to { transform: translateY(-320px); opacity: 0; }
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-app font-sans text-body antialiased transition-colors duration-300;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display text-heading;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+  .glass {
+    @apply border border-line bg-glass backdrop-blur-xl;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary-solid px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition hover:shadow-glow-lg hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line-strong px-4 py-2 text-sm font-medium text-heading transition hover:bg-elevated active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .icon-btn {
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-body transition hover:bg-elevated hover:text-heading disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-elevated px-2.5 py-0.5 text-xs font-medium text-body;
+  }
+  .field {
+    @apply rounded-full border border-line-strong bg-elevated px-4 py-2 text-sm text-heading outline-none transition placeholder:text-muted focus:border-primary;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

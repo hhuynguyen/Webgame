@@ -9,6 +9,15 @@ const SERVER_MESSAGE_TYPES: ReadonlySet<string> = new Set<ServerMessage['type']>
   'signal',
   'game_start',
   'error',
+  'notice',
+  'online_users',
+  'presence',
+  'presence_off',
+  'chat_history',
+  'chat',
+  'friends',
+  'dm',
+  'dm_history',
 ]);
 
 function isServerMessage(value: unknown): value is ServerMessage {
@@ -17,8 +26,12 @@ function isServerMessage(value: unknown): value is ServerMessage {
 
 export interface SignalingHandlers {
   onMessage: (message: ServerMessage) => void;
+  /** Binary frames (game packets relayed by the server). */
+  onBinary: (data: ArrayBuffer) => void;
   onClose: (code: number, reason: string) => void;
 }
+
+const MAX_BUFFERED_BINARY = 256 * 1024;
 
 function signalingUrl(): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -37,13 +50,19 @@ export class SignalingClient {
   connect(token: string): void {
     this.close();
     const ws = new WebSocket(signalingUrl());
+    ws.binaryType = 'arraybuffer';
     this.ws = ws;
 
     ws.onopen = () => {
       ws.send(JSON.stringify({ type: 'auth', token } satisfies ClientMessage));
     };
     ws.onmessage = (event: MessageEvent<unknown>) => {
-      if (this.ws !== ws || typeof event.data !== 'string') return;
+      if (this.ws !== ws) return;
+      if (event.data instanceof ArrayBuffer) {
+        this.handlers.onBinary(event.data);
+        return;
+      }
+      if (typeof event.data !== 'string') return;
       let data: unknown;
       try {
         data = JSON.parse(event.data);
@@ -61,6 +80,14 @@ export class SignalingClient {
 
   send(message: ClientMessage): void {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
+  }
+
+  /** Sends a binary frame; dropped when the socket is backed up (game packets are disposable). */
+  sendBinary(data: Uint8Array<ArrayBuffer>, droppable: boolean): void {
+    const ws = this.ws;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    if (droppable && ws.bufferedAmount > MAX_BUFFERED_BINARY) return;
+    ws.send(data);
   }
 
   close(): void {

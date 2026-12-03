@@ -185,16 +185,24 @@ async function instantiate(
   return instance;
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+type GameImage = HTMLImageElement | HTMLCanvasElement;
+
+async function loadImage(url: string): Promise<GameImage> {
   const img = new Image();
   img.decoding = 'async';
   img.src = url;
-  return img.decode().then(
-    () => img,
-    () => {
-      throw new Error(`Cannot load image ${url}`);
-    },
-  );
+  try {
+    await img.decode();
+  } catch {
+    throw new Error(`Cannot load image ${url}`);
+  }
+  if (!new URL(url).pathname.endsWith('.svg')) return img;
+  // Vector art is rasterized once, so filters and gradients are not redrawn every frame.
+  const raster = document.createElement('canvas');
+  raster.width = img.naturalWidth || 1;
+  raster.height = img.naturalHeight || 1;
+  raster.getContext('2d')?.drawImage(img, 0, 0, raster.width, raster.height);
+  return raster;
 }
 
 export async function fetchManifest(manifestUrl: string): Promise<GameManifest> {
@@ -209,7 +217,7 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
   const manifestAbsUrl = new URL(manifestUrl, location.href);
   const manifest = await fetchManifest(manifestAbsUrl.href);
   const wasmUrl = new URL(manifest.wasm, manifestAbsUrl).href;
-  const images = await Promise.all(
+  const images: GameImage[] = await Promise.all(
     manifest.assets.map((asset) => loadImage(new URL(asset, manifestAbsUrl).href)),
   );
 

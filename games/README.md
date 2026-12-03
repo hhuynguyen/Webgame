@@ -84,6 +84,12 @@ Messages sent before the reliable channel opens are queued, but a message that a
 the receiver has loaded the game is lost: turn-based games should handshake (see
 `quyen-luc-ngam`, where players repeat HELLO until the dealer answers).
 
+When two players cannot open a direct WebRTC link within ~6 s (strict NAT or CGNAT, no TURN
+server), the host sends both channels through the signaling server's WebSocket relay instead.
+Games see the same calls; relayed `net_send` packets are ordered and may arrive later, and are
+dropped when the socket is backed up. Set the server's `ICE_SERVERS` env var (JSON array of
+RTCIceServer) to add a TURN server.
+
 Input mask bits: `1` up (W/↑), `2` down (S/↓), `4` left (A/←), `8` right (D/→),
 `16` action (Space/J), `32` action2 (Shift/C/K), `64` action3 (Z), `128` action4 (X).
 

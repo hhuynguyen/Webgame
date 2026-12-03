@@ -13,9 +13,9 @@ const R = { DUKE: 1, ASSASSIN: 2, CAPTAIN: 3, AMBASSADOR: 4, CONTESSA: 5, INQUIS
 const A = { INCOME: 1, FOREIGN_AID: 2, COUP: 3, TAX: 4, ASSASSINATE: 5, STEAL: 6, EXCHANGE: 7, EXAMINE: 8 };
 const PH = {
   LOBBY: 0, ACTION: 1, CHALLENGE: 2, BLOCK: 3, BLOCK_CHALLENGE: 4, REVEAL: 5, LOSE: 6,
-  EXCHANGE: 7, EXAMINE_SHOW: 8, EXAMINE_DECIDE: 9, OVER: 10,
+  EXCHANGE: 7, EXAMINE_SHOW: 8, EXAMINE_DECIDE: 9, OVER: 10, PROVE: 11,
 };
-const MSG = { HELLO: 1, ACTION: 2, CHALLENGE: 3, PASS: 4, BLOCK: 5, LOSE: 6, EXCHANGE: 7, SHOW: 8, DECIDE: 9, START: 10 };
+const MSG = { HELLO: 1, ACTION: 2, CHALLENGE: 3, PASS: 4, BLOCK: 5, LOSE: 6, EXCHANGE: 7, SHOW: 8, DECIDE: 9, START: 10, PROVE: 11 };
 
 class Table {
   constructor(count, seed = 12345) {
@@ -125,10 +125,18 @@ class Table {
       if (!except.includes(p) && this.dealer.debug_alive(p)) this.send(p, MSG.PASS);
     }
   }
-  /** Waits through the challenge reveal pauses. */
-  reveal() {
+  /**
+   * Plays out a challenge: the dramatic pause, the claimant turning `card` over (or the
+   * timeout default when omitted), then the result pause.
+   */
+  reveal(card) {
     assert.equal(this.phase, PH.REVEAL);
     this.tick(1400);
+    if (this.phase === PH.PROVE) {
+      if (card === undefined) this.tick(20100, 500);
+      else this.send(this.dealer.debug_claimant(), MSG.PROVE, card);
+    }
+    assert.equal(this.phase, PH.REVEAL, 'result pause');
     this.tick(2400);
   }
   lose(p, card) {
@@ -223,12 +231,17 @@ test('tax unchallenged gives 3', () => {
 test('failed challenge: truthful Duke, challenger loses, card is replaced', () => {
   const t = new Table(3);
   t.start();
-  t.rig(0, [R.DUKE, R.CONTESSA]);
+  t.rig(0, [R.CONTESSA, R.DUKE]);
   t.setTurn(0);
   const deck = t.dealer.debug_deck();
   t.send(0, MSG.ACTION, A.TAX, 255);
   t.send(2, MSG.CHALLENGE);
-  t.reveal();
+  t.tick(1400);
+  assert.equal(t.phase, PH.PROVE, 'claimant chooses the card to turn over');
+  t.send(1, MSG.PROVE, 1);
+  assert.equal(t.phase, PH.PROVE, 'only the claimant may answer');
+  t.send(0, MSG.PROVE, 1);
+  t.tick(2400);
   assert.equal(t.dealer.debug_deck(), deck, 'proven card went back and a new one was drawn');
   t.lose(2, 1);
   assert.ok(t.dealer.debug_revealed(2, 1));
@@ -244,8 +257,9 @@ test('caught bluffing: actor loses and the action fails', () => {
   t.setTurn(0);
   t.send(0, MSG.ACTION, A.TAX, 255);
   t.send(1, MSG.CHALLENGE);
-  t.reveal();
-  t.lose(0, 0);
+  t.reveal(1);
+  assert.ok(t.dealer.debug_revealed(0, 1), 'the card turned over is the one lost');
+  assert.equal(t.hidden(0), 1);
   assert.equal(t.coins(0), 2);
   assert.equal(t.hidden(1), 2);
   assert.equal(t.turn, 1);
@@ -279,9 +293,8 @@ test('bluffed Contessa called: target loses both cards', () => {
   t.passAll([0]);
   t.send(1, MSG.BLOCK, R.CONTESSA);
   t.send(0, MSG.CHALLENGE);
-  t.reveal();
-  t.lose(1, 0); // for the bluff
-  t.lose(1, 1); // for the assassination (auto: last card)
+  t.reveal(0); // the bluff costs the card turned over
+  t.lose(1, 1); // the assassination (auto: last card)
   assert.equal(!!t.dealer.debug_alive(1), false);
   assert.equal(t.turn, 2);
 });
@@ -294,9 +307,9 @@ test('assassin caught bluffing gets the 3 coins back', () => {
   t.send(0, MSG.ACTION, A.ASSASSINATE, 2);
   assert.equal(t.coins(0), 1);
   t.send(2, MSG.CHALLENGE);
-  t.reveal();
+  t.reveal(0);
   assert.equal(t.coins(0), 4);
-  t.lose(0, 0);
+  assert.equal(t.hidden(0), 1);
   assert.equal(t.hidden(2), 2);
 });
 
@@ -338,6 +351,50 @@ test('steal takes at most 2; Captain block challenged truthfully', () => {
   t.lose(0, 1);
   assert.equal(t.coins(2), 4, 'block held');
   assert.equal(t.coins(0), 3);
+});
+
+test('turning over the wrong card loses even with the role in hand', () => {
+  const t = new Table(3);
+  t.start();
+  t.rig(0, [R.DUKE, R.CAPTAIN]);
+  t.setTurn(0);
+  t.send(0, MSG.ACTION, A.TAX, 255);
+  t.send(2, MSG.CHALLENGE);
+  t.reveal(1);
+  assert.ok(t.dealer.debug_revealed(0, 1));
+  assert.equal(t.hidden(2), 2, 'challenger was right about the card shown');
+  assert.equal(t.coins(0), 2, 'tax cancelled');
+});
+
+test('prove timeout turns over the claimed role when held', () => {
+  const t = new Table(3);
+  t.start();
+  t.rig(0, [R.CAPTAIN, R.DUKE]);
+  t.setTurn(0);
+  t.send(0, MSG.ACTION, A.TAX, 255);
+  t.send(1, MSG.CHALLENGE);
+  t.reveal();
+  assert.equal(t.hidden(0), 2);
+  t.lose(1, 0);
+  assert.equal(t.coins(0), 5);
+});
+
+test('coins are capped at 10', () => {
+  const t = new Table(3);
+  t.start();
+  t.rig(0, [R.DUKE, R.CAPTAIN], 8);
+  t.setTurn(0);
+  t.send(0, MSG.ACTION, A.TAX, 255);
+  t.passAll([0]);
+  assert.equal(t.coins(0), 10, 'tax at 8 stops at 10');
+  t.rig(1, [R.CAPTAIN, R.DUKE], 9);
+  t.rig(2, [R.DUKE, R.DUKE], 5);
+  t.setTurn(1);
+  t.send(1, MSG.ACTION, A.STEAL, 2);
+  t.passAll([1]);
+  t.send(2, MSG.PASS);
+  assert.equal(t.coins(1), 10);
+  assert.equal(t.coins(2), 4, 'only what fits is stolen');
 });
 
 test('wrong blocking roles are rejected', () => {
@@ -498,6 +555,9 @@ test('soak: random play always ends with one winner and conserves cards', () => 
         const roles = [R.DUKE, R.CONTESSA, R.CAPTAIN, R.AMBASSADOR, R.INQUISITOR];
         if (rand(3) === 0) for (let p = 0; p < n; p++) t.send(p, MSG.BLOCK, roles[rand(5)]);
         else t.passAll();
+      } else if (ph === PH.PROVE) {
+        t.send(t.dealer.debug_claimant(), MSG.PROVE, rand(2));
+        if (t.phase === PH.PROVE) t.tick(20500, 500);
       } else if (ph === PH.LOSE) {
         const p = t.dealer.debug_loser();
         t.send(p, MSG.LOSE, rand(2));
@@ -520,7 +580,7 @@ test('soak: random play always ends with one winner and conserves cards', () => 
         total += v;
       }
       assert.equal(total, 15);
-      for (let p = 0; p < n; p++) assert.ok(t.coins(p) >= 0);
+      for (let p = 0; p < n; p++) assert.ok(t.coins(p) >= 0 && t.coins(p) <= 10);
     }
     const w = t.dealer.debug_winner();
     assert.ok(t.dealer.debug_alive(w));

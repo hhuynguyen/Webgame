@@ -19,10 +19,10 @@ import {
   EV_ACTION_FAIL, EV_ASSASSINATE, EV_BLOCK, EV_BLOCKED, EV_BLUFF, EV_CHALLENGE, EV_COINS, EV_COUP,
   EV_DECLARE, EV_ELIMINATED, EV_EXAMINE, EV_EXAMINE_RETURN, EV_EXCHANGE, EV_FORCE_SWAP, EV_LOSE,
   EV_NONE, EV_START, EV_SWAP, EV_TRUTH, EV_TURN, EV_WIN, F_ALIVE, F_REVEALED0, F_REVEALED1,
-  IMG_BACK, IMG_COIN, IMG_COIN_EAGLE, MAX_PLAYERS, MSG_ACTION, MSG_BLOCK, MSG_CHALLENGE,
-  MSG_DECIDE, MSG_EXCHANGE, MSG_HELLO, MSG_LOSE, MSG_PASS, MSG_SHOW, MSG_START, MSG_STATE,
+  IMG_BACK, IMG_COIN, IMG_COIN_EAGLE, IMG_TABLE, MAX_PLAYERS, MSG_ACTION, MSG_BLOCK, MSG_CHALLENGE,
+  MSG_DECIDE, MSG_EXCHANGE, MSG_HELLO, MSG_LOSE, MSG_PASS, MSG_PROVE, MSG_SHOW, MSG_START, MSG_STATE,
   MUST_COUP_COINS, NOBODY, PH_ACTION, PH_BLOCK, PH_BLOCK_CHALLENGE, PH_CHALLENGE,
-  PH_EXAMINE_DECIDE, PH_EXAMINE_SHOW, PH_EXCHANGE, PH_LOBBY, PH_LOSE, PH_OVER, PH_REVEAL,
+  PH_EXAMINE_DECIDE, PH_EXAMINE_SHOW, PH_EXCHANGE, PH_LOBBY, PH_LOSE, PH_OVER, PH_PROVE, PH_REVEAL,
   R_AMBASSADOR, R_ASSASSIN, R_CAPTAIN, R_CONTESSA, R_DUKE, R_INQUISITOR, ROLE_COLORS, ROLE_NAMES,
   S_ACTION, S_BLOCKER, S_CHALLENGER, S_CLAIM_ROLE, S_CLAIMANT, S_COUNT, S_DECK, S_ELIGIBLE, S_EV,
   S_EV_A, S_EV_AMOUNT, S_EV_B, S_EV_CARD, S_EV_ROLE, S_KEEP, S_LEN, S_LOSE_CAUSE, S_LOSER,
@@ -33,8 +33,6 @@ import {
 
 // ---------- colors ----------
 const C_BG: i32 = 0x070a10;
-const C_FELT: i32 = 0x0f2a22;
-const C_FELT_EDGE: i32 = 0x8b6b2e;
 const C_GOLD: i32 = 0xfbbf24;
 const C_TEXT: i32 = 0xe5e7eb;
 const C_DIM: i32 = 0x9ca3af;
@@ -137,6 +135,7 @@ const CMD_EXCHANGE: i32 = 10;
 const CMD_DECIDE: i32 = 11;
 const CMD_START: i32 = 12;
 const CMD_VARIANT: i32 = 13;
+const CMD_PROVE: i32 = 14;
 
 // ---------- event log ----------
 const LOG_MAX: i32 = 64;
@@ -368,6 +367,13 @@ function onEvent(ev: i32, a: i32, b: i32, role: i32, amount: i32, card: i32): vo
     ring(cardCenterX(a, card), cardCenterY(a), 160, C_GOLD, 1100);
   } else if (ev == EV_BLUFF) {
     pushLog(ev, a, b, role, amount);
+    // Everyone sees the wrong card that was turned over before it is lost.
+    const i = a * 2 + card;
+    if (amount > 0) {
+      peekRole[i] = amount;
+      peekTime[i] = PEEK_MS;
+      flipTime[i] = FLIP_MS;
+    }
     banner("BỊ LẬT TẨY!", a, " không hề có ", role, C_RED, 2200);
     playSound(SND_BUZZER, 0);
     flash(C_RED, 0.25);
@@ -408,7 +414,8 @@ function onEvent(ev: i32, a: i32, b: i32, role: i32, amount: i32, card: i32): vo
   } else if (ev == EV_LOSE) {
     pushLog(ev, a, b, role, amount);
     const i = a * 2 + card;
-    flipTime[i] = FLIP_MS;
+    // A card already face up from a failed proof does not flip twice.
+    if (peekTime[i] <= 0) flipTime[i] = FLIP_MS;
     peekTime[i] = 0;
     shatter(cardX(a, card), cardY(a), cardW(a), cardH(a), ROLE_COLORS[role]);
     playSound(SND_SHATTER, 0);
@@ -526,6 +533,8 @@ function runCommand(): void {
     sendIntent(MSG_BLOCK, arg, 0);
   } else if (c == CMD_LOSE) {
     sendIntent(MSG_LOSE, arg, 0);
+  } else if (c == CMD_PROVE) {
+    sendIntent(MSG_PROVE, arg, 0);
   } else if (c == CMD_SHOW) {
     sendIntent(MSG_SHOW, arg, 0);
   } else if (c == CMD_POOL) {
@@ -551,6 +560,7 @@ function myDecisionPending(): bool {
   if (phase == PH_ACTION) return turn == local;
   if (phase == PH_CHALLENGE || phase == PH_BLOCK || phase == PH_BLOCK_CHALLENGE) return canRespond();
   if (phase == PH_LOSE) return loser == local && hiddenCount(local) > 1;
+  if (phase == PH_PROVE) return claimant == local;
   if (phase == PH_EXCHANGE || phase == PH_EXAMINE_DECIDE) return turn == local;
   if (phase == PH_EXAMINE_SHOW) return target == local;
   return false;
@@ -638,16 +648,9 @@ function drawCoins(x: f32, y: f32, n: i32, size: f32): void {
 
 function drawTable(): void {
   hostClear(C_BG);
+  // The room and table art stay still; everything on the table shakes.
+  drawImage(IMG_TABLE, 0, 0, W, H);
   setOrigin(shakeX(), shakeY());
-  // Felt with a gold rim and a soft inner glow.
-  setGlow(60, 0x000000);
-  fillEllipse(TABLE_W / 2, 300, 450, 262, C_FELT_EDGE);
-  setGlow(0, 0);
-  fillEllipse(TABLE_W / 2, 300, 442, 254, C_FELT);
-  setAlpha(0.35);
-  fillEllipse(TABLE_W / 2, 290, 330, 180, 0x16463a);
-  setAlpha(1);
-  strokeEllipse(TABLE_W / 2, 300, 420, 234, 1.5, 0x5c4a22);
 
   // Court deck.
   if (phase != PH_LOBBY) {
@@ -731,7 +734,11 @@ function drawOpponent(p: i32): void {
   for (let c = 0; c < 2; c++) {
     if (phase != PH_LOBBY && !cardVisible(p, c)) continue;
     const i = p * 2 + c;
-    const glow = peekTime[i] > 0 ? C_GOLD : 0;
+    let glow = peekTime[i] > 0 ? C_GOLD : 0;
+    if (glow == 0 && !isRevealed(p, c) && ((phase == PH_PROVE && claimant == p) || (phase == PH_LOSE && loser == p))) {
+      const pulse: f32 = 0.5 + 0.5 * Mathf.sin(clock * 0.008);
+      if (pulse > 0.5) glow = phase == PH_PROVE ? 0xf97316 : C_RED;
+    }
     drawCard(cardX(p, c), cardY(p), OPP_CARD_W, OPP_CARD_H, phase == PH_LOBBY ? 0 : roleShown(p, c), isRevealed(p, c), glow, flipTime[i]);
   }
   if (phase != PH_LOBBY) drawCoins(cx - 30, top + 150, coins[p], 20);
@@ -791,27 +798,32 @@ function drawSelf(): void {
 
   const choosingLose = phase == PH_LOSE && loser == p && hiddenCount(p) > 1;
   const choosingShow = phase == PH_EXAMINE_SHOW && target == p;
+  const choosingProve = phase == PH_PROVE && claimant == p;
   for (let c = 0; c < 2; c++) {
     if (!cardVisible(p, c)) continue;
     const i = p * 2 + c;
     const x = cardX(p, c);
     const lost = isRevealed(p, c);
     let glow = peekTime[i] > 0 ? C_GOLD : 0;
-    const pickable = (choosingLose || choosingShow) && !lost;
+    const pickable = (choosingLose || choosingShow || choosingProve) && !lost;
     if (pickable) {
       const pulse: f32 = 0.5 + 0.5 * Mathf.sin(clock * 0.008);
-      glow = hovered(x, SELF_CARD_Y, SELF_CARD_W, SELF_CARD_H) ? 0xffffff : (pulse > 0.5 ? (choosingLose ? C_RED : 0xf472b6) : 0x7f1d1d);
+      const tone = choosingLose ? C_RED : choosingProve ? C_GOLD : 0xf472b6;
+      glow = hovered(x, SELF_CARD_Y, SELF_CARD_W, SELF_CARD_H) ? 0xffffff : (pulse > 0.5 ? tone : 0x3f2a0c);
     }
     // Lift the card a little when it can be picked.
     const lift: f32 = pickable && hovered(x, SELF_CARD_Y, SELF_CARD_W, SELF_CARD_H) ? 10 : 0;
     drawCard(x, SELF_CARD_Y - lift, SELF_CARD_W, SELF_CARD_H, roleShown(p, c), lost, glow, flipTime[i]);
     if (!lost) {
-      setFont(FONT_SANS);
+      setFont(pickable ? FONT_BOLD : FONT_SANS);
       setTextAlign(ALIGN_CENTER);
-      text("lá ẩn", x + SELF_CARD_W / 2, SELF_CARD_Y - 6, 11, C_DIM);
+      if (choosingLose) text("bỏ lá này", x + SELF_CARD_W / 2, SELF_CARD_Y - 6, 13, C_RED);
+      else if (choosingProve) text("lật lá này", x + SELF_CARD_W / 2, SELF_CARD_Y - 6, 13, C_GOLD);
+      else if (choosingShow) text("cho xem lá này", x + SELF_CARD_W / 2, SELF_CARD_Y - 6, 13, 0xf472b6);
+      else text("lá ẩn", x + SELF_CARD_W / 2, SELF_CARD_Y - 6, 11, C_DIM);
     }
     if (pickable && hit(x, SELF_CARD_Y, SELF_CARD_W, SELF_CARD_H)) {
-      cmd = choosingLose ? CMD_LOSE : CMD_SHOW;
+      cmd = choosingLose ? CMD_LOSE : choosingProve ? CMD_PROVE : CMD_SHOW;
       cmdArg = c;
     }
   }
@@ -900,9 +912,25 @@ function drawPrompt(): void {
     tStr(" có ");
     tStr(ROLE_NAMES[claimRole]);
     color = 0xfdba74;
+  } else if (phase == PH_PROVE) {
+    if (claimant == local) {
+      tStr("Bị thách thức! Chọn lá để lật – lật trúng ");
+      tStr(ROLE_NAMES[claimRole]);
+      tStr(" là bạn thắng");
+      color = C_GOLD;
+    } else {
+      tName(claimant);
+      tStr(" đang chọn lá để lật chứng minh ");
+      tStr(ROLE_NAMES[claimRole]);
+      tStr("…");
+      color = 0xfdba74;
+    }
   } else if (phase == PH_LOSE) {
     if (loser == local && hiddenCount(local) > 1) {
-      tStr("Bạn mất 1 ảnh hưởng – chọn lá bài để lật bỏ");
+      if (loseCause == CAUSE_ASSASSINATED) tStr("Bạn bị ám sát – chọn lá bài sẽ chết");
+      else if (loseCause == CAUSE_COUP) tStr("Bạn bị đảo chính – chọn lá bài sẽ chết");
+      else if (loseCause == CAUSE_CHALLENGE) tStr("Thách thức sai – chọn lá bài sẽ mất");
+      else tStr("Bạn mất 1 ảnh hưởng – chọn lá bài sẽ mất");
       color = C_RED;
     } else {
       tName(loser);
@@ -1199,9 +1227,11 @@ function tLogLine(i: i32): i32 {
   }
   if (ev == EV_BLUFF) {
     tName(a);
-    tStr(" không có ");
+    tStr(" lật ra ");
+    tStr(ROLE_NAMES[amount]);
+    tStr(", không phải ");
     tStr(ROLE_NAMES[role]);
-    tStr(" – bị lật tẩy!");
+    tStr("!");
     return 0xfca5a5;
   }
   if (ev == EV_BLOCK) {
@@ -1266,7 +1296,9 @@ function tLogLine(i: i32): i32 {
 }
 
 function drawLog(): void {
+  setAlpha(0.82);
   fillRound(LOG_X, 10, W - LOG_X - 10, H - 20, 12, C_PANEL);
+  setAlpha(1);
   strokeRound(LOG_X, 10, W - LOG_X - 10, H - 20, 12, 1.5, 0x1f2937);
   setTextAlign(ALIGN_LEFT);
   setFont(FONT_BOLD);
