@@ -1,0 +1,10 @@
+{
+  "abi": 1,
+  "id": "tetris-battle",
+  "name": "Tetris Battle",
+  "version": "1.0.0",
+  "description": "Classic 2-player Tetris Battle over WebRTC P2P. Clear 2-4 lines to send garbage rows to your opponent.",
+  "wasm": "game.wasm",
+  "canvas": { "width": 640, "height": 420 },
+  "maxPlayers": 2
+}
