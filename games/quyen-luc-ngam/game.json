@@ -1,0 +1,22 @@
+{
+  "abi": 1,
+  "id": "quyen-luc-ngam",
+  "name": "Quyền Lực Ngầm",
+  "version": "1.0.0",
+  "description": "Bluffing card game for 2-6 players: claim any role, challenge liars, block, assassinate and stage a coup. Last player with influence wins.",
+  "wasm": "game.wasm",
+  "canvas": { "width": 1280, "height": 720 },
+  "maxPlayers": 6,
+  "thumbnail": "assets/back.jpg",
+  "assets": [
+    "assets/back.jpg",
+    "assets/duke.jpg",
+    "assets/assassin.jpg",
+    "assets/captain.jpg",
+    "assets/ambassador.jpg",
+    "assets/contessa.jpg",
+    "assets/inquisitor.jpg",
+    "assets/coin.png",
+    "assets/coin-eagle.png"
+  ]
+}

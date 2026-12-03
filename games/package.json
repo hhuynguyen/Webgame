@@ -4,9 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node tetris-battle/test.mjs && node quyen-luc-ngam/test.mjs"
   },
   "devDependencies": {
+    "assemblyscript": "^0.28.21",
+    "sharp": "^0.35.6",
     "wabt": "^1.0.39"
   }
 }

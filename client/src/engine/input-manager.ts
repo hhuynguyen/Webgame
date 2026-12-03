@@ -6,6 +6,8 @@ export const InputBit = {
   Right: 1 << 3,
   Action: 1 << 4,
   Action2: 1 << 5,
+  Action3: 1 << 6,
+  Action4: 1 << 7,
 } as const;
 
 const KEY_BINDINGS: Readonly<Record<string, number>> = {
@@ -20,7 +22,11 @@ const KEY_BINDINGS: Readonly<Record<string, number>> = {
   Space: InputBit.Action,
   KeyJ: InputBit.Action,
   KeyK: InputBit.Action2,
+  KeyC: InputBit.Action2,
   ShiftLeft: InputBit.Action2,
+  ShiftRight: InputBit.Action2,
+  KeyZ: InputBit.Action3,
+  KeyX: InputBit.Action4,
 };
 
 export interface PointerState {
@@ -44,6 +50,9 @@ export class InputManager {
   private readonly canvas: HTMLCanvasElement;
   private keyMask = 0;
   private readonly pointerState: PointerState = { x: 0, y: 0, buttons: 0 };
+  // Buttons pressed since the last frame, so a click shorter than one frame is not lost.
+  private pressedLatch = 0;
+  private readonly frameState: PointerState = { x: 0, y: 0, buttons: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -62,6 +71,15 @@ export class InputManager {
 
   get pointer(): Readonly<PointerState> {
     return this.pointerState;
+  }
+
+  /** Pointer state for one frame: includes presses released before this frame. Call once per frame. */
+  readPointerFrame(): Readonly<PointerState> {
+    this.frameState.x = this.pointerState.x;
+    this.frameState.y = this.pointerState.y;
+    this.frameState.buttons = this.pointerState.buttons | this.pressedLatch;
+    this.pressedLatch = 0;
+    return this.frameState;
   }
 
   detach(): void {
@@ -93,6 +111,7 @@ export class InputManager {
     this.pointerState.x = ((event.clientX - rect.left) * this.canvas.width) / rect.width;
     this.pointerState.y = ((event.clientY - rect.top) * this.canvas.height) / rect.height;
     this.pointerState.buttons = event.buttons;
+    if (event.type === 'pointerdown') this.pressedLatch |= event.buttons;
   };
 
   private readonly preventDefault = (event: Event): void => {
@@ -102,5 +121,6 @@ export class InputManager {
   private readonly reset = (): void => {
     this.keyMask = 0;
     this.pointerState.buttons = 0;
+    this.pressedLatch = 0;
   };
 }

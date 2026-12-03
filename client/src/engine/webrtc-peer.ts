@@ -2,6 +2,7 @@ import type { IceCandidate, SignalPayload } from '../api/protocol';
 
 export type PeerStatus = 'connecting' | 'open' | 'closed';
 export type PacketHandler = (fromPeerId: string, data: ArrayBuffer) => void;
+export type MessageHandler = PacketHandler;
 
 export interface PeerMeshEvents {
   sendSignal: (to: string, payload: SignalPayload) => void;
@@ -14,10 +15,17 @@ const CHANNEL_LABEL = 'game';
 const CHANNEL_OPTIONS: RTCDataChannelInit = { ordered: false, maxRetransmits: 0 };
 // Drop outgoing packets instead of queueing when a peer cannot keep up.
 const MAX_BUFFERED_BYTES = 64 * 1024;
+// Second channel for turn-based games: TCP-like, ordered and retransmitted.
+const RELIABLE_LABEL = 'reliable';
+const RELIABLE_OPTIONS: RTCDataChannelInit = { ordered: true };
+// Messages sent before the reliable channel opens wait here (per peer).
+const MAX_RELIABLE_QUEUE = 256;
 
 interface PeerLink {
   readonly pc: RTCPeerConnection;
   channel: RTCDataChannel | null;
+  reliable: RTCDataChannel | null;
+  reliableQueue: Uint8Array<ArrayBuffer>[];
   remoteDescriptionSet: boolean;
   pendingCandidates: IceCandidate[];
   status: PeerStatus;
@@ -41,6 +49,7 @@ export class PeerMesh {
   private readonly events: PeerMeshEvents;
   private readonly links = new Map<string, PeerLink>();
   private packetHandler: PacketHandler | null = null;
+  private messageHandler: MessageHandler | null = null;
 
   constructor(selfId: string, events: PeerMeshEvents) {
     this.selfId = selfId;
@@ -49,6 +58,10 @@ export class PeerMesh {
 
   setPacketHandler(handler: PacketHandler | null): void {
     this.packetHandler = handler;
+  }
+
+  setMessageHandler(handler: MessageHandler | null): void {
+    this.messageHandler = handler;
   }
 
   /** Reconciles links with the room's member list (ordered by join time). */
@@ -107,14 +120,29 @@ export class PeerMesh {
     return sent;
   }
 
+  /**
+   * Sends one message on the reliable, ordered channel: to one peer, or to every peer when
+   * `peerId` is null. Messages wait in a queue until the channel opens.
+   */
+  sendReliable(peerId: string | null, data: Uint8Array<ArrayBuffer>): void {
+    if (peerId !== null) {
+      const link = this.links.get(peerId);
+      if (link) this.sendOnReliable(link, data);
+      return;
+    }
+    for (const link of this.links.values()) this.sendOnReliable(link, data);
+  }
+
   close(): void {
     this.packetHandler = null;
+    this.messageHandler = null;
     for (const peerId of [...this.links.keys()]) this.drop(peerId);
   }
 
   private async initiate(peerId: string): Promise<void> {
     const link = this.createLink(peerId);
     this.bindChannel(peerId, link, link.pc.createDataChannel(CHANNEL_LABEL, CHANNEL_OPTIONS));
+    this.bindReliable(link, peerId, link.pc.createDataChannel(RELIABLE_LABEL, RELIABLE_OPTIONS));
     try {
       await link.pc.setLocalDescription(await link.pc.createOffer());
       this.sendLocalDescription(peerId, link.pc);
@@ -129,6 +157,8 @@ export class PeerMesh {
     const link: PeerLink = {
       pc,
       channel: null,
+      reliable: null,
+      reliableQueue: [],
       remoteDescriptionSet: false,
       pendingCandidates: [],
       status: 'connecting',
@@ -145,6 +175,7 @@ export class PeerMesh {
     };
     pc.ondatachannel = (event) => {
       if (event.channel.label === CHANNEL_LABEL) this.bindChannel(peerId, link, event.channel);
+      else if (event.channel.label === RELIABLE_LABEL) this.bindReliable(link, peerId, event.channel);
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
@@ -164,6 +195,31 @@ export class PeerMesh {
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (event.data instanceof ArrayBuffer) this.packetHandler?.(peerId, event.data);
     };
+  }
+
+  private bindReliable(link: PeerLink, peerId: string, channel: RTCDataChannel): void {
+    link.reliable = channel;
+    channel.binaryType = 'arraybuffer';
+    channel.onopen = () => {
+      const queued = link.reliableQueue.splice(0);
+      for (const data of queued) this.sendOnReliable(link, data);
+    };
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data instanceof ArrayBuffer) this.messageHandler?.(peerId, event.data);
+    };
+  }
+
+  private sendOnReliable(link: PeerLink, data: Uint8Array<ArrayBuffer>): void {
+    const channel = link.reliable;
+    if (channel?.readyState !== 'open') {
+      if (link.reliableQueue.length < MAX_RELIABLE_QUEUE) link.reliableQueue.push(data);
+      return;
+    }
+    try {
+      channel.send(data);
+    } catch (err) {
+      console.warn('[webrtc] reliable send failed', err);
+    }
   }
 
   private async applyRemoteDescription(
@@ -197,6 +253,8 @@ export class PeerMesh {
     if (!link) return;
     this.links.delete(peerId);
     link.channel?.close();
+    link.reliable?.close();
+    link.reliableQueue.length = 0;
     link.pc.close();
   }
 }

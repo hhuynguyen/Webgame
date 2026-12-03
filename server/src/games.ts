@@ -53,6 +53,7 @@ const upsertGame = db.prepare<[string, string, string | null, string, string | n
      thumbnail_url = excluded.thumbnail_url`,
 );
 const selectGames = db.prepare<[], GameRow>('SELECT * FROM games ORDER BY name');
+const deleteGame = db.prepare<[string]>('DELETE FROM games WHERE id = ?');
 
 let catalog = new Map<string, GameInfo>();
 
@@ -79,13 +80,18 @@ export function loadGameCatalog(): number {
 
   const next = new Map<string, GameInfo>();
   for (const row of selectGames.all()) {
+    const maxPlayers = maxPlayersById.get(row.id);
+    if (maxPlayers === undefined) {
+      deleteGame.run(row.id);
+      continue;
+    }
     next.set(row.id, {
       id: row.id,
       name: row.name,
       description: row.description,
       manifestUrl: row.manifest_url,
       thumbnailUrl: row.thumbnail_url,
-      maxPlayers: maxPlayersById.get(row.id) ?? DEFAULT_MAX_PLAYERS,
+      maxPlayers,
     });
   }
   catalog = next;

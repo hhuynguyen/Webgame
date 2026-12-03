@@ -3,7 +3,8 @@
 Each game lives in `games/<id>/` and needs:
 
 - `game.json` – manifest (`id` must equal the folder name)
-- `game.wasm` – the module (built from `game.wat` by `npm run build -w games`, or shipped prebuilt)
+- `game.wasm` – the module, built by `npm run build -w games` from `assembly/index.ts`
+  (AssemblyScript, `--runtime stub`: allocate only at init) or `game.wat`, or shipped prebuilt
 
 The server scans this folder at startup, upserts each game into the `games` table and serves
 the files under `/games/<id>/`. Restart the server after adding a game.
@@ -20,9 +21,13 @@ the files under `/games/<id>/`. Restart the server after adding a game.
   "wasm": "game.wasm",
   "canvas": { "width": 640, "height": 360 },
   "maxPlayers": 8,
-  "thumbnail": "thumb.png"
+  "thumbnail": "thumb.png",
+  "assets": ["cards/back.jpg", "coin.png"]
 }
 ```
+
+`assets` (optional, max 64): images relative to the game folder, preloaded before
+`game_init`. `draw_image(id, …)` uses the index in this list.
 
 ## Host imports (`env`)
 
@@ -34,6 +39,24 @@ the files under `/games/<id>/`. Restart the server after adding a game.
 | `net_send` | `(ptr: i32, len: i32)` | broadcast bytes to all peers (max 1200 B, unreliable + unordered) |
 | `log` | `(ptr: i32, len: i32)` | console log |
 | `now_ms` | `() -> f64` | `performance.now()` |
+| `set_alpha` | `(alpha: f32)` | 0..1 for following draws |
+| `set_glow` | `(blur: f32, color: i32)` | shadow glow, `blur = 0` turns it off |
+| `set_text_align` | `(align: i32)` | 0 left, 1 center, 2 right |
+| `set_font` | `(style: i32)` | 0 monospace, 1 bold display, 2 regular sans |
+| `set_text_max_width` | `(w: f32)` | squeeze following text to `w` px, 0 = off |
+| `set_origin` | `(x: f32, y: f32)` | translate following draws (screen shake) |
+| `fill_round_rect` | `(x, y, w, h, r: f32, color: i32)` | |
+| `stroke_round_rect` | `(x, y, w, h, r, lineWidth: f32, color: i32)` | |
+| `fill_ellipse` | `(cx, cy, rx, ry: f32, color: i32)` | |
+| `stroke_ellipse` | `(cx, cy, rx, ry, lineWidth: f32, color: i32)` | |
+| `draw_image` | `(id: i32, x, y, w, h: f32)` | image `assets[id]` |
+| `draw_image_rot` | `(id: i32, cx, cy, w, h, angle: f32)` | centered on `(cx, cy)`, angle in radians |
+| `net_send_reliable` | `(to: i32, ptr: i32, len: i32)` | ordered + reliable, max 16 KiB; `to` = player index or `-1` for all |
+| `rand_u32` | `() -> i32` | crypto random, different on every peer (use for hidden information) |
+| `play_sound` | `(id: i32, param: i32)` | synthesized preset, ids in `client/src/engine/audio.ts` |
+| `abort` | `(msg, file, line, col)` | AssemblyScript runtime error, throws on the host |
+
+`clear` also resets alpha, glow, text align, font, max text width and origin. A module may import any subset.
 
 ## Required exports
 
@@ -48,10 +71,31 @@ the files under `/games/<id>/`. Restart the server after adding a game.
 | `net_buffer_ptr` | `() -> i32` | inbox address |
 | `net_buffer_size` | `() -> i32` | inbox capacity; larger packets are dropped |
 
-Optional: `game_pointer(x: f32, y: f32, buttons: i32)` – canvas-space pointer, every frame.
+Optional exports:
+
+- `game_pointer(x: f32, y: f32, buttons: i32)`: canvas-space pointer, every frame. A press
+  shorter than one frame still shows up for one frame.
+- `game_on_message(fromIndex: i32, len: i32)`: a `net_send_reliable` message is in the net
+  buffer. Without this export, reliable messages go to `game_on_packet`.
+- `game_player_name(index: i32, len: i32)`: called after `game_init` for each player, with the
+  UTF-8 username in the net buffer.
+
+Messages sent before the reliable channel opens are queued, but a message that arrives before
+the receiver has loaded the game is lost: turn-based games should handshake (see
+`quyen-luc-ngam`, where players repeat HELLO until the dealer answers).
 
 Input mask bits: `1` up (W/↑), `2` down (S/↓), `4` left (A/←), `8` right (D/→),
-`16` action (Space/J), `32` action2 (Shift/K).
+`16` action (Space/J), `32` action2 (Shift/C/K), `64` action3 (Z), `128` action4 (X).
 
 `fromIndex` is assigned by the host from the sender's connection, not from packet contents,
 so a peer cannot impersonate another player.
+
+## Tests
+
+`npm test -w games` runs headless logic tests against each built `game.wasm`, using its
+`debug_*` exports:
+
+- `tetris-battle/test.mjs`: SRS, spins, attacks, soft drop.
+- `quyen-luc-ngam/test.mjs`: the full bluffing-game rules, with every player as a separate
+  instance on an in-memory message bus (challenges, blocks, exchange, the Inquisitor variant,
+  timeouts, and a 40-game random soak that checks card conservation).

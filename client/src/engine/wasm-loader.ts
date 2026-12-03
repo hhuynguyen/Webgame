@@ -10,15 +10,37 @@ import { isRecord } from '../lib/guards';
  *   net_send(ptr: i32, len: i32)            broadcast bytes to all peers
  *   log(ptr: i32, len: i32)
  *   now_ms(): f64
+ *   set_alpha(alpha: f32)                    0..1, applies to following draws
+ *   set_glow(blur: f32, color: i32)          shadow glow, blur 0 = off
+ *   set_text_align(align: i32)               0 left, 1 center, 2 right
+ *   set_font(style: i32)                     0 monospace, 1 bold display, 2 regular sans
+ *   set_text_max_width(w: f32)               squeeze following text to w pixels, 0 = off
+ *   set_origin(x: f32, y: f32)               translate following draws (screen shake)
+ *   play_sound(id: i32, param: i32)          synthesized preset, see engine/audio.ts
+ *   draw_image(id, x, y, w, h: f32)          image from game.json "assets" (index = id)
+ *   draw_image_rot(id, cx, cy, w, h, angle)  same, centered on (cx, cy), rotated (radians)
+ *   fill_round_rect(x, y, w, h, r: f32, color)
+ *   stroke_round_rect(x, y, w, h, r, width: f32, color)
+ *   fill_ellipse(cx, cy, rx, ry: f32, color)
+ *   stroke_ellipse(cx, cy, rx, ry, width: f32, color)
+ *   net_send_reliable(to: i32, ptr, len)     ordered + reliable; to = player index or -1 for all
+ *   rand_u32(): i32                          crypto-strength random (not shared between peers)
+ *   abort(msg, file, line, col)              AssemblyScript runtime abort
+ *   clear() also resets alpha, glow, align, font, max width and origin.
  *
  * Required exports:
  *   memory, game_init(local, count, seed), game_update(dtMs: f32), game_render(),
  *   game_input(mask), game_on_packet(fromIndex, len), net_buffer_ptr(), net_buffer_size()
  * Optional exports:
  *   game_pointer(x: f32, y: f32, buttons: i32)
+ *   game_on_message(fromIndex, len)   reliable message in the net buffer (else game_on_packet)
+ *   game_player_name(index, len)      UTF-8 player name in the net buffer, called after game_init
  */
 export const ABI_VERSION = 1;
 const MAX_PACKET_BYTES = 1200; // stay below typical SCTP/MTU limits
+const MAX_MESSAGE_BYTES = 16 * 1024;
+const MAX_NAME_BYTES = 48;
+const MAX_ASSETS = 64;
 
 export interface GameManifest {
   abi: number;
@@ -29,22 +51,36 @@ export interface GameManifest {
   wasm: string;
   canvas: { width: number; height: number };
   maxPlayers: number;
+  /** Image files relative to game.json, preloaded before init; draw_image ids are indexes. */
+  assets: string[];
 }
 
 export interface GameHost {
   canvas: HTMLCanvasElement;
   /** Broadcast one packet to peers. The bytes are a private copy. */
   send: (bytes: Uint8Array<ArrayBuffer>) => void;
+  /** Plays a synthesized sound preset. */
+  playSound?: (id: number, param: number) => void;
+  /** Reliable, ordered message to one player index, or to everyone when `toIndex` is -1. */
+  sendReliable?: (toIndex: number, bytes: Uint8Array<ArrayBuffer>) => void;
 }
+
+const FONT_FAMILY = [
+  '{size}px ui-monospace, SFMono-Regular, Menlo, monospace',
+  '800 {size}px system-ui, "Segoe UI", sans-serif',
+  '500 {size}px system-ui, "Segoe UI", sans-serif',
+] as const;
+const TEXT_ALIGN: readonly CanvasTextAlign[] = ['left', 'center', 'right'];
 
 export interface GameInstance {
   readonly manifest: GameManifest;
-  init(localIndex: number, playerCount: number, seed: number): void;
+  init(localIndex: number, playerCount: number, seed: number, names?: readonly string[]): void;
   update(dtMs: number): void;
   render(): void;
   setInput(mask: number): void;
   setPointer(x: number, y: number, buttons: number): void;
   deliverPacket(fromIndex: number, bytes: Uint8Array): void;
+  deliverMessage(fromIndex: number, bytes: Uint8Array): void;
 }
 
 type WasmFn = (...args: number[]) => unknown;
@@ -57,9 +93,22 @@ function positiveInt(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
 }
 
+function parseAssets(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ASSETS) {
+    throw new Error(`game.json: "assets" must be an array of at most ${MAX_ASSETS} paths`);
+  }
+  return value.map((item: unknown) => {
+    if (typeof item !== 'string' || item.includes('..') || /^[a-z]+:/i.test(item)) {
+      throw new Error('game.json: "assets" entries must be relative paths inside the game folder');
+    }
+    return item;
+  });
+}
+
 function parseManifest(value: unknown): GameManifest {
   if (!isRecord(value)) throw new Error('game.json: not an object');
-  const { abi, id, name, version, description, wasm, canvas, maxPlayers } = value;
+  const { abi, id, name, version, description, wasm, canvas, maxPlayers, assets } = value;
   if (abi !== ABI_VERSION) throw new Error(`game.json: unsupported abi ${String(abi)}, expected ${ABI_VERSION}`);
   if (typeof id !== 'string' || typeof name !== 'string' || typeof wasm !== 'string') {
     throw new Error('game.json: "id", "name" and "wasm" are required strings');
@@ -76,6 +125,7 @@ function parseManifest(value: unknown): GameManifest {
     wasm,
     canvas: { width, height },
     maxPlayers: positiveInt(maxPlayers) ?? 8,
+    assets: parseAssets(assets),
   };
 }
 
@@ -89,6 +139,8 @@ interface GameExports {
   net_buffer_ptr: WasmFn;
   net_buffer_size: WasmFn;
   game_pointer: WasmFn | null;
+  game_on_message: WasmFn | null;
+  game_player_name: WasmFn | null;
 }
 
 function readExports(exports: WebAssembly.Exports): GameExports {
@@ -99,7 +151,10 @@ function readExports(exports: WebAssembly.Exports): GameExports {
   };
   const memory = exports.memory;
   if (!(memory instanceof WebAssembly.Memory)) throw new Error('game.wasm: missing export "memory"');
-  const pointer: unknown = exports.game_pointer;
+  const optional = (name: string): WasmFn | null => {
+    const value: unknown = exports[name];
+    return isWasmFn(value) ? value : null;
+  };
   return {
     memory,
     game_init: fn('game_init'),
@@ -109,7 +164,9 @@ function readExports(exports: WebAssembly.Exports): GameExports {
     game_on_packet: fn('game_on_packet'),
     net_buffer_ptr: fn('net_buffer_ptr'),
     net_buffer_size: fn('net_buffer_size'),
-    game_pointer: isWasmFn(pointer) ? pointer : null,
+    game_pointer: optional('game_pointer'),
+    game_on_message: optional('game_on_message'),
+    game_player_name: optional('game_player_name'),
   };
 }
 
@@ -128,6 +185,18 @@ async function instantiate(
   return instance;
 }
 
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  return img.decode().then(
+    () => img,
+    () => {
+      throw new Error(`Cannot load image ${url}`);
+    },
+  );
+}
+
 export async function fetchManifest(manifestUrl: string): Promise<GameManifest> {
   const response = await fetch(manifestUrl);
   if (!response.ok) throw new Error(`Cannot load ${manifestUrl}: HTTP ${response.status}`);
@@ -140,6 +209,9 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
   const manifestAbsUrl = new URL(manifestUrl, location.href);
   const manifest = await fetchManifest(manifestAbsUrl.href);
   const wasmUrl = new URL(manifest.wasm, manifestAbsUrl).href;
+  const images = await Promise.all(
+    manifest.assets.map((asset) => loadImage(new URL(asset, manifestAbsUrl).href)),
+  );
 
   const { canvas } = host;
   canvas.width = manifest.canvas.width;
@@ -168,10 +240,72 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
     return value;
   };
 
+  let fontStyle = 0;
+  let maxTextWidth = 0;
+  const resetDrawState = (): void => {
+    maxTextWidth = 0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.textAlign = 'left';
+    fontStyle = 0;
+  };
+  const readString = (ptr: number, len: number): string => decoder.decode(bytes(ptr, len));
+  // AssemblyScript strings: UTF-16LE, byte length stored as u32 right before the data.
+  const utf16 = new TextDecoder('utf-16le');
+  const readAsString = (ptr: number): string => {
+    if (!memory || ptr < 4) return '?';
+    try {
+      const byteLength = new DataView(memory.buffer).getUint32(ptr - 4, true);
+      return utf16.decode(bytes(ptr, Math.min(byteLength, 512)));
+    } catch {
+      return '?';
+    }
+  };
+
+  const roundRect = (x: number, y: number, w: number, h: number, r: number): void => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+  };
+  const ellipse = (cx: number, cy: number, rx: number, ry: number): void => {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(rx, 0), Math.max(ry, 0), 0, 0, Math.PI * 2);
+  };
+  const random = new Uint32Array(1);
+
   const env = {
     clear(color: number): void {
+      resetDrawState();
       ctx.fillStyle = css(color);
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+    },
+    set_alpha(alpha: number): void {
+      ctx.globalAlpha = Math.min(Math.max(alpha, 0), 1);
+    },
+    set_glow(blur: number, color: number): void {
+      ctx.shadowBlur = Math.max(blur, 0);
+      ctx.shadowColor = blur > 0 ? css(color) : 'transparent';
+    },
+    set_text_align(align: number): void {
+      ctx.textAlign = TEXT_ALIGN[align] ?? 'left';
+    },
+    set_font(style: number): void {
+      fontStyle = style === 1 || style === 2 ? style : 0;
+    },
+    set_origin(x: number, y: number): void {
+      ctx.setTransform(1, 0, 0, 1, x, y);
+    },
+    set_text_max_width(width: number): void {
+      maxTextWidth = Math.max(width, 0);
+    },
+    play_sound(id: number, param: number): void {
+      host.playSound?.(id, param);
+    },
+    abort(msgPtr: number, filePtr: number, line: number, column: number): void {
+      throw new Error(
+        `[game:${manifest.id}] abort: ${readAsString(msgPtr)} (${readAsString(filePtr)}:${line}:${column})`,
+      );
     },
     fill_rect(x: number, y: number, w: number, h: number, color: number): void {
       ctx.fillStyle = css(color);
@@ -179,15 +313,60 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
     },
     draw_text(ptr: number, len: number, x: number, y: number, size: number, color: number): void {
       ctx.fillStyle = css(color);
-      ctx.font = `${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      ctx.fillText(decoder.decode(bytes(ptr, len)), x, y);
+      ctx.font = FONT_FAMILY[fontStyle]?.replace('{size}', String(size)) ?? FONT_FAMILY[0];
+      const value = readString(ptr, len);
+      if (maxTextWidth > 0) ctx.fillText(value, x, y, maxTextWidth);
+      else ctx.fillText(value, x, y);
+    },
+    draw_image(id: number, x: number, y: number, w: number, h: number): void {
+      const img = images[id];
+      if (img && w > 0 && h > 0) ctx.drawImage(img, x, y, w, h);
+    },
+    draw_image_rot(id: number, cx: number, cy: number, w: number, h: number, angle: number): void {
+      const img = images[id];
+      if (!img || w <= 0 || h <= 0) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    },
+    fill_round_rect(x: number, y: number, w: number, h: number, r: number, color: number): void {
+      ctx.fillStyle = css(color);
+      roundRect(x, y, w, h, r);
+      ctx.fill();
+    },
+    stroke_round_rect(x: number, y: number, w: number, h: number, r: number, width: number, color: number): void {
+      ctx.strokeStyle = css(color);
+      ctx.lineWidth = width;
+      roundRect(x, y, w, h, r);
+      ctx.stroke();
+    },
+    fill_ellipse(cx: number, cy: number, rx: number, ry: number, color: number): void {
+      ctx.fillStyle = css(color);
+      ellipse(cx, cy, rx, ry);
+      ctx.fill();
+    },
+    stroke_ellipse(cx: number, cy: number, rx: number, ry: number, width: number, color: number): void {
+      ctx.strokeStyle = css(color);
+      ctx.lineWidth = width;
+      ellipse(cx, cy, rx, ry);
+      ctx.stroke();
+    },
+    net_send_reliable(to: number, ptr: number, len: number): void {
+      if (len <= 0 || len > MAX_MESSAGE_BYTES) return;
+      host.sendReliable?.(to, bytes(ptr, len).slice());
+    },
+    rand_u32(): number {
+      crypto.getRandomValues(random);
+      return random[0] | 0;
     },
     net_send(ptr: number, len: number): void {
       if (len <= 0 || len > MAX_PACKET_BYTES) return;
       host.send(bytes(ptr, len).slice());
     },
     log(ptr: number, len: number): void {
-      console.log(`[game:${manifest.id}]`, decoder.decode(bytes(ptr, len)));
+      console.log(`[game:${manifest.id}]`, readString(ptr, len));
     },
     now_ms(): number {
       return performance.now();
@@ -198,10 +377,27 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
   const game = readExports(instance.exports);
   memory = game.memory;
 
+  const writeNetBuffer = (data: Uint8Array): boolean => {
+    const ptr = Number(game.net_buffer_ptr());
+    const capacity = Number(game.net_buffer_size());
+    if (data.length === 0 || data.length > capacity) return false;
+    bytes(ptr, data.length).set(data);
+    return true;
+  };
+  const encoder = new TextEncoder();
+
   return {
     manifest,
-    init(localIndex, playerCount, seed) {
+    init(localIndex, playerCount, seed, names) {
       game.game_init(localIndex, playerCount, seed | 0);
+      const setName = game.game_player_name;
+      if (!setName || !names) return;
+      names.forEach((name, index) => {
+        let utf8 = encoder.encode(name);
+        // Cut on a character boundary so the game never sees half a UTF-8 sequence.
+        while (utf8.length > MAX_NAME_BYTES) utf8 = encoder.encode((name = name.slice(0, -1)));
+        if (writeNetBuffer(utf8)) setName(index, utf8.length);
+      });
     },
     update(dtMs) {
       game.game_update(dtMs);
@@ -216,11 +412,11 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
       game.game_pointer?.(x, y, buttons | 0);
     },
     deliverPacket(fromIndex, packet) {
-      const ptr = Number(game.net_buffer_ptr());
-      const capacity = Number(game.net_buffer_size());
-      if (packet.length === 0 || packet.length > capacity) return;
-      bytes(ptr, packet.length).set(packet);
-      game.game_on_packet(fromIndex, packet.length);
+      if (writeNetBuffer(packet)) game.game_on_packet(fromIndex, packet.length);
+    },
+    deliverMessage(fromIndex, message) {
+      if (!writeNetBuffer(message)) return;
+      (game.game_on_message ?? game.game_on_packet)(fromIndex, message.length);
     },
   };
 }

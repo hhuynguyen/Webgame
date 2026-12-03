@@ -2,9 +2,9 @@
   "abi": 1,
   "id": "tetris-battle",
   "name": "Tetris Battle",
-  "version": "1.0.0",
-  "description": "Classic 2-player Tetris Battle over WebRTC P2P. Clear 2-4 lines to send garbage rows to your opponent.",
+  "version": "2.0.0",
+  "description": "Up to 4-player P2P Tetris Battle: SRS, T-Spin and all-spins, combo, back-to-back and perfect clear attacks. Solo practice when alone.",
   "wasm": "game.wasm",
-  "canvas": { "width": 640, "height": 420 },
-  "maxPlayers": 2
+  "canvas": { "width": 860, "height": 500 },
+  "maxPlayers": 4
 }
