@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="174" height="200" viewBox="-87 -100 174 200">
+  <defs>
+    <linearGradient id="bg-des" x1="0" y1="-1" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#f6d58e"/>
+      <stop offset="55%" stop-color="#e4b363"/>
+      <stop offset="100%" stop-color="#c48a3a"/>
+    </linearGradient>
+    <linearGradient id="dune" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fce3a6" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#d29242" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+  <polygon points="0,-98 85,-49 85,49 0,98 -85,49 -85,-49" fill="url(#bg-des)" stroke="#f3e1b4" stroke-width="5"/>
+  <polygon points="0,-90 78,-45 78,45 0,90 -78,45 -78,-45" fill="none" stroke="#a6722d" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M-74,22 Q-25,-12 18,16 T76,10 L76,44 L0,88 L-74,44 Z" fill="url(#dune)"/>
+  <path d="M-76,42 Q-18,16 32,38 T76,34 L76,45 L0,89 L-76,45 Z" fill="#b77b2f" fill-opacity="0.55"/>
+  <!-- Sun -->
+  <circle cx="40" cy="-42" r="14" fill="#fff4c2" fill-opacity="0.75"/>
+  <!-- Cactus -->
+  <g fill="#3f7d3a" stroke="#234d20" stroke-width="1.5">
+    <rect x="-42" y="-34" width="10" height="44" rx="5"/>
+    <path d="M-42,-16 H-54 A4,4 0 0 1 -58,-20 V-30 A4,4 0 0 1 -50,-30 V-22 H-42 Z"/>
+    <path d="M-32,-22 H-22 A4,4 0 0 1 -18,-26 V-36 A4,4 0 0 1 -26,-36 V-28 H-32 Z"/>
+  </g>
+  <!-- Small desert stones -->
+  <ellipse cx="32" cy="48" rx="9" ry="5" fill="#9a6835"/>
+  <ellipse cx="44" cy="52" rx="6" ry="3.5" fill="#7c5228"/>
+</svg>

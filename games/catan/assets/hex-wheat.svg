@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="174" height="200" viewBox="-87 -100 174 200">
+  <defs>
+    <linearGradient id="bg-wheat" x1="0" y1="-1" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="55%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+  </defs>
+  <polygon points="0,-98 85,-49 85,49 0,98 -85,49 -85,-49" fill="url(#bg-wheat)" stroke="#f3e1b4" stroke-width="5"/>
+  <polygon points="0,-90 78,-45 78,45 0,90 -78,45 -78,-45" fill="none" stroke="#fef9c3" stroke-opacity="0.45" stroke-width="2"/>
+  <!-- Furrows -->
+  <path d="M-68,36 Q0,18 68,36 M-60,52 Q0,36 60,52" stroke="#854d0e" stroke-opacity="0.4" stroke-width="4" fill="none"/>
+  <!-- Golden wheat stalks -->
+  <g stroke="#92400e" stroke-width="2" fill="#fef08a">
+    <line x1="-36" y1="42" x2="-30" y2="-28"/>
+    <ellipse cx="-34" cy="-22" rx="4" ry="8" transform="rotate(-15 -34 -22)"/>
+    <ellipse cx="-27" cy="-14" rx="4" ry="8" transform="rotate(20 -27 -14)"/>
+    <ellipse cx="-35" cy="-6" rx="4" ry="8" transform="rotate(-15 -35 -6)"/>
+
+    <line x1="0" y1="46" x2="0" y2="-38"/>
+    <ellipse cx="-5" cy="-30" rx="4.5" ry="9" transform="rotate(-18 -5 -30)"/>
+    <ellipse cx="5" cy="-24" rx="4.5" ry="9" transform="rotate(18 5 -24)"/>
+    <ellipse cx="-5" cy="-12" rx="4.5" ry="9" transform="rotate(-18 -5 -12)"/>
+    <ellipse cx="5" cy="-6" rx="4.5" ry="9" transform="rotate(18 5 -6)"/>
+
+    <line x1="36" y1="42" x2="30" y2="-28"/>
+    <ellipse cx="34" cy="-22" rx="4" ry="8" transform="rotate(15 34 -22)"/>
+    <ellipse cx="27" cy="-14" rx="4" ry="8" transform="rotate(-20 27 -14)"/>
+    <ellipse cx="35" cy="-6" rx="4" ry="8" transform="rotate(15 35 -6)"/>
+  </g>
+</svg>

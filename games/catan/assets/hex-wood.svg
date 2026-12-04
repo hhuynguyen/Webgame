@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="174" height="200" viewBox="-87 -100 174 200">
+  <defs>
+    <linearGradient id="bg-wood" x1="0" y1="-1" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#2e6f40"/>
+      <stop offset="60%" stop-color="#1b4d2e"/>
+      <stop offset="100%" stop-color="#11351f"/>
+    </linearGradient>
+  </defs>
+  <polygon points="0,-98 85,-49 85,49 0,98 -85,49 -85,-49" fill="url(#bg-wood)" stroke="#f3e1b4" stroke-width="5"/>
+  <polygon points="0,-90 78,-45 78,45 0,90 -78,45 -78,-45" fill="none" stroke="#86efac" stroke-opacity="0.25" stroke-width="2"/>
+  <!-- Mossy ground -->
+  <ellipse cx="0" cy="48" rx="60" ry="22" fill="#143b23" fill-opacity="0.75"/>
+  <!-- Back pine trees -->
+  <g transform="translate(-38,-18)">
+    <rect x="-4" y="18" width="8" height="16" fill="#5c3a21"/>
+    <polygon points="0,-32 20,2 9,2 24,22 -24,22 -9,2 -20,2" fill="#15803d"/>
+    <polygon points="0,-32 14,-8 -14,-8" fill="#22c55e" fill-opacity="0.45"/>
+  </g>
+  <g transform="translate(36,-14)">
+    <rect x="-4" y="18" width="8" height="16" fill="#5c3a21"/>
+    <polygon points="0,-30 19,2 9,2 23,22 -23,22 -9,2 -19,2" fill="#166534"/>
+    <polygon points="0,-30 13,-8 -13,-8" fill="#4ade80" fill-opacity="0.35"/>
+  </g>
+  <!-- Center tall pine -->
+  <g transform="translate(0,4)">
+    <rect x="-5" y="22" width="10" height="20" fill="#6b4423"/>
+    <polygon points="0,-48 26,-10 12,-10 30,18 -30,18 -12,-10 -26,-10" fill="#22c55e" stroke="#14532d" stroke-width="1.5"/>
+    <polygon points="0,-48 16,-22 -16,-22" fill="#86efac" fill-opacity="0.45"/>
+  </g>
+  <!-- Side small pines -->
+  <g transform="translate(-44,24)">
+    <polygon points="0,-20 15,8 -15,8" fill="#16a34a"/>
+  </g>
+  <g transform="translate(46,26)">
+    <polygon points="0,-20 15,8 -15,8" fill="#16a34a"/>
+  </g>
+</svg>

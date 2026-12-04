@@ -1,0 +1,65 @@
+{
+  "abi": 1,
+  "id": "catan",
+  "name": "Đảo Catan",
+  "version": "1.0.0",
+  "description": "Game chiến thuật Settlers of Catan (19 ô Cổ điển 1-4 người / 30 ô Mở rộng 5-6 người). Đấu P2P hoặc Solo với 3 Bot, đầy đủ Luật Cướp, Giao dịch Cảng, Thẻ Phát triển & Con đường dài nhất.",
+  "wasm": "game.wasm",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "maxPlayers": 6,
+  "thumbnail": "assets/thumbnail.svg",
+  "assets": [
+    "assets/hex-desert.svg",
+    "assets/hex-wood.svg",
+    "assets/hex-brick.svg",
+    "assets/hex-sheep.svg",
+    "assets/hex-wheat.svg",
+    "assets/hex-ore.svg",
+    "assets/res-wood.svg",
+    "assets/res-brick.svg",
+    "assets/res-sheep.svg",
+    "assets/res-wheat.svg",
+    "assets/res-ore.svg",
+    "assets/robber.svg",
+    "assets/road-0.svg",
+    "assets/road-1.svg",
+    "assets/road-2.svg",
+    "assets/road-3.svg",
+    "assets/road-4.svg",
+    "assets/road-5.svg",
+    "assets/settlement-0.svg",
+    "assets/settlement-1.svg",
+    "assets/settlement-2.svg",
+    "assets/settlement-3.svg",
+    "assets/settlement-4.svg",
+    "assets/settlement-5.svg",
+    "assets/city-0.svg",
+    "assets/city-1.svg",
+    "assets/city-2.svg",
+    "assets/city-3.svg",
+    "assets/city-4.svg",
+    "assets/city-5.svg"
+  ],
+  "tags": [
+    "Strategy",
+    "Board",
+    "Catan"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "label": "Chọn ô, xây & giao dịch"
+    },
+    {
+      "keys": [
+        "Space"
+      ],
+      "label": "Lắc xúc xắc / Kết thúc lượt"
+    }
+  ]
+}

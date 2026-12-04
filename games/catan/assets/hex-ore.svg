@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="174" height="200" viewBox="-87 -100 174 200">
+  <defs>
+    <linearGradient id="bg-ore" x1="0" y1="-1" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="55%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+  </defs>
+  <polygon points="0,-98 85,-49 85,49 0,98 -85,49 -85,-49" fill="url(#bg-ore)" stroke="#f3e1b4" stroke-width="5"/>
+  <polygon points="0,-90 78,-45 78,45 0,90 -78,45 -78,-45" fill="none" stroke="#e2e8f0" stroke-opacity="0.3" stroke-width="2"/>
+  <!-- Mountain peaks -->
+  <polygon points="-70,40 -26,-38 14,40" fill="#475569" stroke="#1e293b" stroke-width="1.5"/>
+  <polygon points="-26,-38 -12,-12 -26,-6 -40,-12" fill="#e2e8f0"/>
+  <polygon points="-22,42 26,-48 70,42" fill="#334155" stroke="#1e293b" stroke-width="1.5"/>
+  <polygon points="26,-48 44,-14 26,-6 8,-14" fill="#f8fafc"/>
+  <!-- Ore crystals -->
+  <polygon points="-14,34 0,10 14,34" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+  <polygon points="-2,36 10,18 22,36" fill="#7dd3fc" fill-opacity="0.8"/>
+</svg>

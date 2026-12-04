@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <radialGradient id="sea" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="55%" stop-color="#0369a1"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sea)"/>
+  <circle cx="320" cy="180" r="155" fill="#fde68a" fill-opacity="0.18"/>
+  <!-- Mini Catan cluster -->
+  <g transform="translate(320,185)">
+    <polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" fill="#eab308" stroke="#fef3c7" stroke-width="4"/>
+    <polygon points="-94,-54 -47,-81 0,-54 0,0 -47,27 -94,0" transform="translate(0,-27)" fill="#16a34a" stroke="#fef3c7" stroke-width="4"/>
+    <polygon points="0,-54 47,-81 94,-54 94,0 47,27 0,0" transform="translate(0,-27)" fill="#9c3b22" stroke="#fef3c7" stroke-width="4"/>
+    <polygon points="47,27 94,0 141,27 141,81 94,108 47,81" transform="translate(0,-27)" fill="#64748b" stroke="#fef3c7" stroke-width="4"/>
+    <polygon points="-141,27 -94,0 -47,27 -47,81 -94,108 -141,81" transform="translate(0,-27)" fill="#65a30d" stroke="#fef3c7" stroke-width="4"/>
+    <polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" transform="translate(0,81)" fill="#d97706" stroke="#fef3c7" stroke-width="4"/>
+    <!-- Number tokens -->
+    <circle cx="0" cy="0" r="17" fill="#fef3c7" stroke="#78350f" stroke-width="2"/>
+    <text x="0" y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="18" fill="#dc2626">6</text>
+    <circle cx="-47" cy="-54" r="15" fill="#fef3c7" stroke="#78350f" stroke-width="2"/>
+    <text x="-47" y="-49" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="16" fill="#dc2626">8</text>
+    <!-- Road + settlement accent -->
+    <line x1="-47" y1="-27" x2="0" y2="-54" stroke="#ef4444" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="0" cy="-54" r="10" fill="#ef4444" stroke="#ffffff" stroke-width="2.5"/>
+  </g>
+  <!-- Title Banner -->
+  <rect x="145" y="22" width="350" height="52" rx="26" fill="#0f172a" fill-opacity="0.82" stroke="#fbbf24" stroke-width="2.5"/>
+  <text x="320" y="56" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="26" fill="#fef3c7" letter-spacing="2">ĐẢO CATAN</text>
+</svg>
