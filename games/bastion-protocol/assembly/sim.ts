@@ -2,7 +2,7 @@
 // so this module must not read clocks, random numbers or anything peer-specific.
 import {
   ARM_SHIELD, ASSIST_RATE, BOSS_ARMOR, BOSS_BOUNTY, BOSS_CORE3, BOSS_HP, BOSS_REGEN, BOSS_SH,
-  BOSS_SPAWN_EVERY, BOSS_SPAWN_N, BOSS_SPEED, BUILD_TIME, BUILD_TIME_FIRST, DMG_CORROSIVE, DMG_PLASMA,
+  MAP_HP, MAP_SPEED, BOSS_SPAWN_EVERY, BOSS_SPAWN_N, BOSS_SPEED, BUILD_TIME, BUILD_TIME_FIRST, DMG_CORROSIVE, DMG_PLASMA,
   DT, E_AIR, E_BOSS, E_MITE, E_SHARD, E_SPLITTER, ENEMY_ARMOR_TYPE, ENEMY_BOUNTY, ENEMY_CORE3, ENEMY_HP,
   ENEMY_SHIELD, ENEMY_SLOTS, ENEMY_SPEED, INTEREST_RATE, K_AOE, K_EMP_AOE, K_EMP_CHAIN, K_HUB, K_MULTI,
   K_PIERCE, K_RAMP, K_SINGLE, K_SPOOL, MAX_PLAYERS, SELL_DELAY_TICKS, SELL_RATE, SPAWN_GAP, T_EMP,
@@ -194,7 +194,7 @@ export function simStart(playerCount: i32, ch: i32): void {
   tHigh = 0;
   schedCount = 0;
   schedIdx = 0;
-  mapInit(players);
+  mapInit(players, ch);
 }
 
 export function simStop(): void {
@@ -393,24 +393,24 @@ function spawn(type: i32, lane: i32, s: f32): i32 {
   if (type == E_BOSS) {
     const b = bossIndex(wave);
     const bb = baseHP(wave) * bossScale(players);
-    eHP[e] = BOSS_HP[b] * bb;
-    eSh[e] = BOSS_SH[b] * bb;
+    eHP[e] = BOSS_HP[b] * bb * MAP_HP;
+    eSh[e] = BOSS_SH[b] * bb * MAP_HP;
     eArmorType[e] = ENEMY_ARMOR_TYPE[E_BOSS];
     eArmor[e] = BOSS_ARMOR[b];
-    eSpeed[e] = BOSS_SPEED[b];
+    eSpeed[e] = BOSS_SPEED[b] * MAP_SPEED;
     eCore3[e] = BOSS_CORE3[b];
     eBounty[e] = BOSS_BOUNTY[b];
     eBoss[e] = b;
     eventFlags |= 2;
   } else {
-    eHP[e] = ENEMY_HP[type] * base;
-    eSh[e] = ENEMY_SHIELD[type] * base;
+    eHP[e] = ENEMY_HP[type] * base * MAP_HP;
+    eSh[e] = ENEMY_SHIELD[type] * base * MAP_HP;
     eArmorType[e] = ENEMY_ARMOR_TYPE[type];
     eArmor[e] = enemyArmorValue(type, wave);
-    eSpeed[e] = ENEMY_SPEED[type];
+    eSpeed[e] = ENEMY_SPEED[type] * MAP_SPEED;
     eCore3[e] = ENEMY_CORE3[type];
     eBounty[e] = unitBounty[type];
-    if (type == E_SPLITTER) eSplitHP[e] = ENEMY_HP[E_SHARD] * base;
+    if (type == E_SPLITTER) eSplitHP[e] = ENEMY_HP[E_SHARD] * base * MAP_HP;
   }
   eMaxHP[e] = eHP[e];
   eMaxSh[e] = eSh[e];

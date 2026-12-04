@@ -21,6 +21,10 @@
 @external("env", "report_progress") export declare function reportProgress(stage: i32): void;
 
 // Input mask bits (client/src/engine/input-manager.ts).
+export const IN_UP: i32 = 1;       // W / ArrowUp
+export const IN_DOWN: i32 = 2;     // S / ArrowDown
+export const IN_LEFT: i32 = 4;     // A / ArrowLeft
+export const IN_RIGHT: i32 = 8;    // D / ArrowRight
 export const IN_ACTION: i32 = 16;  // Space
 export const IN_ACTION2: i32 = 32; // Shift / C
 export const IN_ACTION3: i32 = 64; // Z

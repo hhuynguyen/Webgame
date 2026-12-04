@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a0d3a"/>
+      <stop offset="1" stop-color="#07030f"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4fd8" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff4fd8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beam2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4fd2ff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#4fd2ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9ff3ff"/>
+      <stop offset="1" stop-color="#1e7bff"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb3c4"/>
+      <stop offset="1" stop-color="#e8113f"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <path d="M120 0 L40 260 L220 260 Z" fill="url(#beam)"/>
+  <path d="M520 0 L420 260 L600 260 Z" fill="url(#beam2)"/>
+  <ellipse cx="320" cy="262" rx="290" ry="44" fill="#281a4d"/>
+  <g fill="#ff4fd8">
+    <circle cx="320" cy="92" r="20" fill="#ffd6b3"/>
+    <rect x="306" y="112" width="28" height="64" rx="12"/>
+    <rect x="252" y="96" width="62" height="12" rx="6" transform="rotate(-35 314 102)"/>
+    <rect x="326" y="96" width="62" height="12" rx="6" transform="rotate(35 326 102)"/>
+  </g>
+  <rect x="300" y="170" width="14" height="80" rx="7" fill="#232046" transform="rotate(12 307 172)"/>
+  <rect x="326" y="170" width="14" height="80" rx="7" fill="#232046" transform="rotate(-20 333 172)"/>
+  <g transform="translate(150 280)">
+    <path d="M24 0 L46 24 L33 24 L33 46 L15 46 L15 24 L2 24 Z" fill="url(#arrow)" stroke="#fff" stroke-width="3"/>
+  </g>
+  <g transform="translate(270 280) rotate(90 24 24)">
+    <path d="M24 0 L46 24 L33 24 L33 46 L15 46 L15 24 L2 24 Z" fill="url(#red)" stroke="#ffe14d" stroke-width="3"/>
+  </g>
+  <g transform="translate(330 280) rotate(180 24 24)">
+    <path d="M24 0 L46 24 L33 24 L33 46 L15 46 L15 24 L2 24 Z" fill="url(#arrow)" stroke="#fff" stroke-width="3"/>
+  </g>
+  <g transform="translate(440 280) rotate(-90 24 24)">
+    <path d="M24 0 L46 24 L33 24 L33 46 L15 46 L15 24 L2 24 Z" fill="url(#arrow)" stroke="#fff" stroke-width="3"/>
+  </g>
+  <text x="320" y="48" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="40" font-weight="900" letter-spacing="3">AUDITION</text>
+  <text x="560" y="210" text-anchor="middle" fill="#ffe14d" font-family="system-ui,sans-serif" font-size="30" font-weight="900" transform="rotate(-8 560 210)">PERFECT x3</text>
+</svg>

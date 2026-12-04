@@ -26,6 +26,7 @@ function readManifest(dirName: string): ManifestMeta | null {
       console.warn(`[games] ${file}: "id" must equal folder name and "name" is required`);
       return null;
     }
+    if (raw.disabled === true) return null;
     const maxPlayers =
       typeof raw.maxPlayers === 'number' && Number.isInteger(raw.maxPlayers)
         ? Math.min(Math.max(raw.maxPlayers, 1), MAX_PLAYERS_LIMIT)

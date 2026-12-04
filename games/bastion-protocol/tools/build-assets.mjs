@@ -187,10 +187,10 @@ const add = (name, file, size) => {
   for (let i = 0; i < 2; i++) {
     const b = boxes[i];
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    await writeSprite(img, b, cx, cy, halfOf(b, cx, cy), 104, `core-${i + 1}`);
+    await writeSprite(img, b, cx, cy, halfOf(b, cx, cy), 150, `core-${i + 1}`);
     add(`IMG_CORE_${i + 1}`, `core-${i + 1}.png`);
   }
-  consts.push('export const CORE_SIZE: f32 = 104;');
+  consts.push('export const CORE_SIZE: f32 = 150;');
 }
 // --- floor tiles: 2x2 swatches (path ch1, pad ch1 / path ch2, pad ch2) ---
 {
@@ -213,9 +213,9 @@ const add = (name, file, size) => {
     add(`IMG_PAD_${ch}`, `pad-${ch}.png`);
   }
 }
-// --- ground backgrounds: battlefield is 1040x680 (26x17 tiles below the HUD row) ---
+// --- ground backgrounds: one 1920x1080 painting, tiled 2x2 over the 3840x2160 map ---
 for (let ch = 1; ch <= 2; ch++) {
-  await sharp(path.join(SRC, `ground-ch${ch}.png`)).resize(1040, 680, { fit: 'cover' }).modulate({ brightness: 0.8 }).jpeg({ quality: 82 }).toFile(path.join(OUT, `ground-${ch}.jpg`));
+  await sharp(path.join(SRC, `ground-ch${ch}.png`)).resize(1920, 1080, { fit: 'cover' }).modulate({ brightness: 0.8 }).jpeg({ quality: 82 }).toFile(path.join(OUT, `ground-${ch}.jpg`));
   add(`IMG_GROUND_${ch}`, `ground-${ch}.jpg`);
 }
 

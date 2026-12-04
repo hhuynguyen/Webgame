@@ -8,12 +8,12 @@ import {
 import { FX_BEAM, FX_BURST, FX_GOLD, FX_RING, FX_TRACE, fxCap, fxColor, fxKind, fxLife, fxMax, fxR, fxUpdate, fxX0, fxX1, fxY0, fxY1 } from "./fx";
 import {
   ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, FONT_BOLD, FONT_MONO, FONT_SANS, IN_ACTION, IN_ACTION2, IN_ACTION3,
-  IN_ACTION4, SND_CANCEL, SND_COIN, SND_DANGER, SND_GO, SND_HIT, SND_LOCK, SND_LOSE, SND_MOVE, SND_READY,
+  IN_ACTION4, IN_DOWN, IN_LEFT, IN_RIGHT, IN_UP, SND_CANCEL, SND_COIN, SND_DANGER, SND_GO, SND_HIT, SND_LOCK, SND_LOSE, SND_MOVE, SND_READY,
   SND_WIN, drawImage, drawImageRot, fillEllipse, fillRect, fillRound, hostClear, playSound, setAlpha, setFont, setGlow, setTextAlign,
   setOrigin, setTextMaxWidth, strokeEllipse, strokeRound, tDraw, tNum, tReset, tStr, text,
 } from "./host";
 import {
-  CELL_FREE, CELL_PATH, FIELD_COLS, FIELD_TOP, ROWS, TILE, ZONE_PUBLIC, cellAt, laneStartX, laneStartY,
+  CELL_FREE, CELL_PATH, COLS, ROWS, TILE, ZONE_PUBLIC, cellAt, coreX, coreY, laneStartX, laneStartY,
   laneWaypoints, laneWpX, laneWpY, zoneOwner,
 } from "./map";
 import { progress, tName } from "./names";
@@ -40,6 +40,8 @@ const H: f32 = 720;
 const FIELD_W: f32 = 1040;
 const PANEL_X: f32 = 1040;
 const HUD_H: f32 = 40;
+const GROUND_W: f32 = 1920;
+const GROUND_H: f32 = 1080;
 
 const C_BG: i32 = 0x070b14;
 const C_PANEL: i32 = 0x0c1322;
@@ -78,6 +80,71 @@ let seenPhase: i32 = -1;
 let timeMs: f32 = 0;
 let shakeMs: f32 = 0;
 
+// ---------- Camera (world px of the view's top-left corner) ----------
+const FIELD_H: f32 = H - HUD_H;
+const MAP_W: f32 = <f32>COLS * TILE;
+const MAP_H: f32 = <f32>ROWS * TILE;
+const PAN_SPEED: f32 = 900; // px per second
+const EDGE: f32 = 14; // edge-scroll band
+let camX: f32 = 0;
+let camY: f32 = 0;
+let camPending: bool = true;
+// minimap: 2 px per tile, bottom-left of the field
+const MM_S: f32 = 2;
+const MM_X: f32 = 8;
+const MM_Y: f32 = H - <f32>ROWS * 2 - 8;
+const MM_W: f32 = <f32>COLS * 2;
+const MM_H: f32 = <f32>ROWS * 2;
+
+function clampCam(): void {
+  camX = max<f32>(0, min<f32>(MAP_W - FIELD_W, camX));
+  camY = max<f32>(0, min<f32>(MAP_H - FIELD_H, camY));
+}
+/** Centres the camera on a world point (tile units). */
+function lookAt(tx: f32, ty: f32): void {
+  camX = tx * TILE - FIELD_W / 2;
+  camY = ty * TILE - FIELD_H / 2;
+  clampCam();
+}
+function inMinimap(): bool {
+  return ptrX >= MM_X && ptrX < MM_X + MM_W && ptrY >= MM_Y && ptrY < MM_Y + MM_H;
+}
+function worldX(): f32 {
+  return ptrX + camX;
+}
+function worldY(): f32 {
+  return ptrY - HUD_H + camY;
+}
+function updateCamera(dtMs: f32): void {
+  if (camPending) {
+    // start at the local player's gate, a third of the way in
+    const lane = min(localIndex, max(0, playerCount - 1));
+    lookAt(laneStartX(lane) + 10, laneStartY(lane));
+    camPending = false;
+  }
+  const step = PAN_SPEED * dtMs / 1000;
+  let dx: f32 = 0;
+  let dy: f32 = 0;
+  if ((keys & IN_LEFT) != 0) dx -= step;
+  if ((keys & IN_RIGHT) != 0) dx += step;
+  if ((keys & IN_UP) != 0) dy -= step;
+  if ((keys & IN_DOWN) != 0) dy += step;
+  const onField = ptrX >= 0 && ptrX < FIELD_W && ptrY >= HUD_H && ptrY < H;
+  if (onField && !inMinimap()) {
+    if (ptrX < EDGE) dx -= step;
+    else if (ptrX > FIELD_W - EDGE) dx += step;
+    if (ptrY < HUD_H + EDGE) dy -= step;
+    else if (ptrY > H - EDGE) dy += step;
+  }
+  if ((ptrButtons & 1) != 0 && inMinimap()) {
+    lookAt((ptrX - MM_X) / MM_S, (ptrY - MM_Y) / MM_S);
+    clicked = false;
+  }
+  camX += dx;
+  camY += dy;
+  clampCam();
+}
+
 export function viewPointer(x: f32, y: f32, buttons: i32): void {
   ptrX = x;
   ptrY = y;
@@ -97,6 +164,7 @@ export function viewReset(): void {
   bannerMs = 0;
   seenWave = -1;
   seenPhase = -1;
+  camPending = true;
 }
 
 function pressed(bit: i32): bool {
@@ -138,6 +206,7 @@ export function viewUpdate(dtMs: f32): void {
     seenPhase = phase;
   }
   if (selected >= 0 && !tAlive[selected]) selected = -1;
+  updateCamera(dtMs);
   if (phase == PH_BUILD || phase == PH_WAVE) {
     if (pressed(IN_ACTION) && phase == PH_BUILD) toggleReady();
     if (pressed(IN_ACTION2)) {
@@ -224,9 +293,10 @@ export function viewRender(): void {
     return;
   }
   const sx: f32 = shakeMs > 0 ? (<f32>((tick * 7919) % 5) - 2) * shakeMs / 250 : 0;
-  setOrigin(sx, 0);
+  setOrigin(sx - camX, HUD_H - camY);
   renderField();
   setOrigin(0, 0);
+  renderMinimap();
   renderHud();
   renderPanel();
   renderBanner();
@@ -248,10 +318,21 @@ function isPath(c: i32, r: i32): bool {
 
 function renderField(): void {
   const ch2 = chapter == 2;
-  drawImage(ch2 ? IMG_GROUND_2 : IMG_GROUND_1, 0, cellY(FIELD_TOP), FIELD_W, H - cellY(FIELD_TOP));
-  // path plates, zone tints and grid
-  for (let r = FIELD_TOP; r < ROWS; r++) {
-    for (let c = 0; c < FIELD_COLS; c++) {
+  // ground: one 1920x1080 painting tiled 2x2 over the map
+  const g = ch2 ? IMG_GROUND_2 : IMG_GROUND_1;
+  for (let gy: f32 = 0; gy < MAP_H; gy += GROUND_H) {
+    for (let gx: f32 = 0; gx < MAP_W; gx += GROUND_W) {
+      if (gx + GROUND_W < camX || gx > camX + FIELD_W || gy + GROUND_H < camY || gy > camY + FIELD_H) continue;
+      drawImage(g, gx, gy, GROUND_W, GROUND_H);
+    }
+  }
+  // visible cells only
+  const c0 = max(0, <i32>(camX / TILE));
+  const c1 = min(COLS - 1, <i32>((camX + FIELD_W) / TILE));
+  const r0 = max(0, <i32>(camY / TILE));
+  const r1 = min(ROWS - 1, <i32>((camY + FIELD_H) / TILE));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
       const cell = cellAt(c, r);
       if (cell == CELL_PATH) {
         const h = isPath(c - 1, r) || isPath(c + 1, r);
@@ -273,8 +354,8 @@ function renderField(): void {
     }
   }
   setAlpha(0.1);
-  for (let c = 1; c < FIELD_COLS; c++) fillRect(cellX(c), cellY(FIELD_TOP), 1, H - cellY(FIELD_TOP), 0xffffff);
-  for (let r = FIELD_TOP + 1; r < ROWS; r++) fillRect(0, cellY(r), FIELD_W, 1, 0xffffff);
+  for (let c = c0; c <= c1 + 1; c++) fillRect(cellX(c), camY, 1, FIELD_H, 0xffffff);
+  for (let r = r0; r <= r1 + 1; r++) fillRect(camX, cellY(r), FIELD_W, 1, 0xffffff);
   setAlpha(1);
   // lane center lines + portals
   for (let lane = 0; lane < playerCount; lane++) {
@@ -293,12 +374,12 @@ function renderField(): void {
     const py = laneStartY(lane) * TILE;
     const pulse: f32 = 0.5 + 0.5 * Mathf.sin(timeMs / 300 + <f32>lane);
     setGlow(14, col);
-    strokeEllipse(px, py, 13 + pulse * 3, 13 + pulse * 3, 2.5, col);
+    strokeEllipse(px, py, 18 + pulse * 4, 18 + pulse * 4, 3, col);
     setGlow(0, 0);
   }
   // core
-  const cx: f32 = 24.5 * TILE + 20;
-  const cy: f32 = 9.5 * TILE;
+  const cx: f32 = coreX() * TILE + 20;
+  const cy: f32 = coreY() * TILE;
   const frac = <f32>core3 / <f32>max(1, coreMax3);
   const pulse: f32 = 0.5 + 0.5 * Mathf.sin(timeMs / 400);
   setGlow(18 + pulse * 12, frac > 0.35 ? (ch2 ? 0x4fe6ff : 0xffa040) : 0xff5d73);
@@ -309,7 +390,7 @@ function renderField(): void {
     fillEllipse(cx - 20, cy, CORE_SIZE * 0.42, CORE_SIZE * 0.42, 0xff3b5c);
     setAlpha(1);
   }
-  bar(cx - 48, cy + 52, 56, 6, frac, frac > 0.35 ? C_GOOD : C_BAD);
+  bar(cx - 60, cy + CORE_SIZE / 2 + 6, 80, 7, frac, frac > 0.35 ? C_GOOD : C_BAD);
 
   // pools
   for (let p = 0; p < 64; p++) {
@@ -440,7 +521,7 @@ function renderFx(): void {
 }
 
 function hoverCell(): bool {
-  return ptrX >= 0 && ptrX < FIELD_W && ptrY >= HUD_H && ptrY < H;
+  return ptrX >= 0 && ptrX < FIELD_W && ptrY >= HUD_H && ptrY < H && !inMinimap();
 }
 
 function renderPlacement(): void {
@@ -457,8 +538,8 @@ function renderPlacement(): void {
     strokeRound(cellX(tCol[selected]) + 2, cellY(tRow[selected]) + 2, 36, 36, 7, 2, C_TEXT);
   }
   if (buildType < 0 || !hoverCell()) return;
-  const c = <i32>(ptrX / TILE);
-  const r = <i32>(ptrY / TILE);
+  const c = <i32>(worldX() / TILE);
+  const r = <i32>(worldY() / TILE);
   const ok = canBuildAt(localIndex, c, r) && gold[localIndex] >= TOWER_COST[buildType * 5];
   const col = ok ? C_GOOD : C_BAD;
   setAlpha(0.3);
@@ -492,8 +573,8 @@ function handleFieldInput(): void {
   }
   if (!clicked || !hoverCell()) return;
   clicked = false;
-  const c = <i32>(ptrX / TILE);
-  const r = <i32>(ptrY / TILE);
+  const c = <i32>(worldX() / TILE);
+  const r = <i32>(worldY() / TILE);
   const id = towerIdAt(c, r);
   if (buildType >= 0 && id < 0) {
     if (canBuildAt(localIndex, c, r) && gold[localIndex] >= TOWER_COST[buildType * 5]) {
@@ -511,6 +592,39 @@ function handleFieldInput(): void {
   } else {
     selected = -1;
   }
+}
+
+// ---------- Minimap ----------
+function renderMinimap(): void {
+  setAlpha(0.85);
+  fillRect(MM_X - 2, MM_Y - 2, MM_W + 4, MM_H + 4, 0x05080f);
+  setAlpha(1);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = cellAt(c, r);
+      if (cell == CELL_PATH) fillRect(MM_X + <f32>c * MM_S, MM_Y + <f32>r * MM_S, MM_S, MM_S, 0x5a6478);
+      else if (cell == CELL_FREE && playerCount > 1 && zoneOwner(c, r, playerCount) == localIndex) {
+        setAlpha(0.35);
+        fillRect(MM_X + <f32>c * MM_S, MM_Y + <f32>r * MM_S, MM_S, MM_S, C_ACCENT);
+        setAlpha(1);
+      }
+    }
+  }
+  fillRect(MM_X + (coreX() - 2) * MM_S, MM_Y + (coreY() - 2) * MM_S, 4 * MM_S, 4 * MM_S, chapter == 2 ? 0x4fe6ff : 0xffa040);
+  for (let lane = 0; lane < playerCount; lane++) {
+    fillEllipse(MM_X + laneStartX(lane) * MM_S, MM_Y + laneStartY(lane) * MM_S, 3, 3, LANE_COLOR[lane]);
+  }
+  for (let i = 0; i < T_CAP; i++) {
+    if (!tAlive[i]) continue;
+    fillRect(MM_X + <f32>tCol[i] * MM_S, MM_Y + <f32>tRow[i] * MM_S, MM_S, MM_S, TOWER_COLOR[tType[i]]);
+  }
+  for (let e = 0; e < E_CAP; e++) {
+    if (!eAlive[e]) continue;
+    const boss = eType[e] == E_BOSS;
+    fillRect(MM_X + eX[e] * MM_S - 1, MM_Y + eY[e] * MM_S - 1, boss ? 4 : 2, boss ? 4 : 2, boss ? 0xff3b5c : 0xff8a3d);
+  }
+  strokeRound(MM_X + camX / TILE * MM_S, MM_Y + camY / TILE * MM_S, FIELD_W / TILE * MM_S, FIELD_H / TILE * MM_S, 1, 1.2, 0xffffff);
+  strokeRound(MM_X - 2, MM_Y - 2, MM_W + 4, MM_H + 4, 3, 1, C_LINE);
 }
 
 // ---------- HUD ----------

@@ -115,3 +115,4 @@ so a peer cannot impersonate another player.
 - `tien-len-mien-nam/test.mjs`: card order, valid sets, beating and chặt rules, tới trắng, the
   first-game 3♠ opening, pass / new vòng, chặt scoring, and soaks over a bus that drops
   self-addressed messages like the real client (seat 0 must call its dealer directly).
+- `audition/test.mjs`: deterministic chart generation, timing windows, Perfect xN, Finish Move, P2P sync, malformed packet handling, full-song smoke & rematch.

@@ -1,0 +1,22 @@
+{
+  "abi": 1,
+  "id": "audition",
+  "name": "Audition Rhythm",
+  "version": "1.0.0",
+  "description": "Game nhảy theo nhịp Audition 4 phím + Space (1-6 người chơi P2P hoặc Solo).",
+  "wasm": "game.wasm",
+  "canvas": { "width": 1280, "height": 720 },
+  "maxPlayers": 6,
+  "thumbnail": "assets/thumbnail.svg",
+  "assets": [
+    "assets/arrow.svg",
+    "assets/arrow-red.svg",
+    "assets/arrow-hit.svg",
+    "assets/spotlight.svg"
+  ],
+  "tags": ["Rhythm", "Music", "Arcade"],
+  "controls": [
+    { "keys": ["↑", "↓", "←", "→"], "label": "Nhập chuỗi phím nhảy" },
+    { "keys": ["Space"], "label": "Bấm đúng điểm sáng (Beat)" }
+  ]
+}

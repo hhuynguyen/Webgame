@@ -29,37 +29,23 @@ function instance(onMessage, onProgress) {
   return inst.exports;
 }
 
-// ---------- Map (mirror of assembly/map.ts) for the scripted bot ----------
-const WP0 = [[0, 2], [10, 2], [10, 4], [2, 4], [2, 7], [11, 7], [11, 9], [24, 9]];
-function laneCells(wp) {
-  const cells = new Set();
-  for (let i = 1; i < wp.length; i++) {
-    let [c, r] = wp[i - 1];
-    const [c1, r1] = wp[i];
-    for (;;) {
-      cells.add(`${c},${r}`);
-      if (c === c1 && r === r1) break;
-      c += Math.sign(c1 - c);
-      r += Math.sign(r1 - r);
-    }
-  }
-  return cells;
-}
-const PATH0 = laneCells(WP0);
+// ---------- Map, read from the module, for the scripted bot ----------
+const COLS = 96, ROWS = 54;
 function spotsByCoverage() {
+  const g = instance();
+  g.debug_sim_start(1, 1); // solo: only lane 0 (plus the shared parts) is on the grid
+  const path = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g.debug_cell(c, r) === 1) path.push([c, r]);
   const spots = [];
-  for (let r = 1; r < 18; r++) {
-    for (let c = 0; c < 26; c++) {
-      if (PATH0.has(`${c},${r}`) || (c >= 24 && r >= 8 && r <= 10)) continue;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (g.debug_cell(c, r) !== 0) continue;
       let score = 0;
-      for (const key of PATH0) {
-        const [pc, pr] = key.split(',').map(Number);
-        if ((pc - c) ** 2 + (pr - r) ** 2 <= 9) score++;
-      }
-      if (score > 0) spots.push({ c, r, score });
+      for (const [pc, pr] of path) if ((pc - c) ** 2 + (pr - r) ** 2 <= 9) score++;
+      if (score > 0) spots.push({ c, r, score, d: c }); // tie-break: closer to the core (east)
     }
   }
-  return spots.sort((a, b) => b.score - a.score);
+  return spots.sort((a, b) => b.score - a.score || b.d - a.d);
 }
 const SPOTS = spotsByCoverage();
 
@@ -98,7 +84,7 @@ let ticks = 0;
   g.debug_cmd(0, CMD.BUILD, 0, 3, 3);
   assert.equal(g.debug_towers(), 1);
   assert.equal(g.debug_gold(0), 300);
-  g.debug_cmd(1, CMD.BUILD, 0, 5, 9); // public row 9? (5,9) is free public
+  g.debug_cmd(1, CMD.BUILD, 0, 40, 30); // east of the gates is public
   assert.equal(g.debug_towers(), 2, 'public band is open to everyone');
   g.debug_cmd(1, CMD.UPGRADE, 3, 3, 0);
   assert.equal(g.debug_gold(1), 300, 'cannot upgrade a teammate tower');
@@ -162,7 +148,7 @@ let ticks = 0;
   host.debug_host_start();
   pump();
   assert.equal(peers[1].debug_mode(), 1, 'client entered the game');
-  peers[1].debug_local_cmd(CMD.BUILD, 0, 3, 12); // client builds in its own zone
+  peers[1].debug_local_cmd(CMD.BUILD, 0, 10, 17); // client builds in its own zone
   host.debug_local_cmd(CMD.BUILD, 1, 3, 3);
   pump();
   for (let f = 0; f < 600; f++) {

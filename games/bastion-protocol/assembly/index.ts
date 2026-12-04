@@ -1,5 +1,6 @@
 // Bastion Protocol: co-op fixed-path tower defense (1-4 players, host-clocked lockstep, ABI v1).
 import { MAX_PLAYERS } from "./data";
+import { cellAt } from "./map";
 import { fxClear } from "./fx";
 import { setName, setProgress, progress } from "./names";
 import { hostSelect, hostStart, localCommand, mode, netInit, netMessage, netUpdate, selectedChapter, chapterUnlocked } from "./net";
@@ -111,4 +112,7 @@ export function debug_host_start(): void {
 }
 export function debug_local_cmd(cmd: i32, a: i32, b: i32, c: i32): void {
   localCommand(cmd, a, b, c);
+}
+export function debug_cell(c: i32, r: i32): i32 {
+  return <i32>cellAt(c, r);
 }

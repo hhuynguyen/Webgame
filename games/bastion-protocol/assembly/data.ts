@@ -118,6 +118,11 @@ export const E_BOSS: i32 = 7;
 export const ENEMY_HP: StaticArray<f32> = [1.0, 2.6, 0.9, 0.22, 0.8, 1.6, 0.55, 0];
 export const ENEMY_SHIELD: StaticArray<f32> = [0, 0, 1.2, 0, 0, 0, 0, 0];
 export const ENEMY_ARMOR_TYPE: StaticArray<i32> = [0, 1, 0, 3, 0, 1, 0, 1];
+// The 96x54 map lanes are ~4x longer than the original 26x17 field. Creeps move faster
+// and have less HP (0.45 rather than 0.5: wider creep spacing weakens splash), so a wave
+// is as hard per tower as before and still crosses the map in about a minute.
+export const MAP_SPEED: f32 = 2;
+export const MAP_HP: f32 = 0.45;
 export const ENEMY_SPEED: StaticArray<f32> = [1.6, 0.8, 1.1, 1.8, 1.4, 1.0, 1.4, 0.5];
 /** Core damage in thirds (a mite does 1/3). */
 export const ENEMY_CORE3: StaticArray<i32> = [3, 6, 3, 1, 3, 6, 3, 15];
