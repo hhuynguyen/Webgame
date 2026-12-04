@@ -92,6 +92,7 @@ export const MSG_SHOW: i32 = 8; // a = card index
 export const MSG_DECIDE: i32 = 9; // a = 1 to force a swap
 export const MSG_START: i32 = 10; // dealer only, a = variant
 export const MSG_PROVE: i32 = 11; // a = card index turned over to answer a challenge
+export const MSG_VARIANT: i32 = 12; // dealer only, a = deck variant for the next game (synced to all)
 export const MSG_STATE: i32 = 20; // dealer -> player
 export const INTENT_LEN: i32 = 5;
 
@@ -128,6 +129,7 @@ export const S_SHOWN_ROLE: i32 = 34;
 export const S_SHOWN_CARD: i32 = 35;
 export const S_BLOCKER: i32 = 36;
 export const S_LOSE_CAUSE: i32 = 37;
+export const S_NEXT_VARIANT: i32 = 38; // deck chosen for the next game (lobby / game over)
 export const S_PLAYERS: i32 = 40; // 4 bytes each: coins, flags, role0, role1
 export const S_LEN: i32 = 64;
 export const F_ALIVE: i32 = 1;

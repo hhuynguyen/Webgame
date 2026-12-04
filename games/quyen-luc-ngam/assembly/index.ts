@@ -10,7 +10,7 @@ import { fxSeed } from "./fx";
 import { setName } from "./names";
 import { MAX_PLAYERS, MSG_STATE } from "./shared";
 import {
-  viewDebugClick, viewDebugCoins, viewDebugLogCount, viewDebugPhase, viewDebugPool, viewDebugRole,
+  viewDebugClick, viewDebugCoins, viewDebugNextVariant, viewDebugSetVariant, viewDebugStart, viewDebugLogCount, viewDebugPhase, viewDebugPool, viewDebugRole,
   viewDebugShown, viewInit, viewOnState, viewPointer, viewRender, viewUpdate,
 } from "./view";
 
@@ -98,3 +98,6 @@ export function debug_view_pool(i: i32): i32 { return viewDebugPool(i); }
 export function debug_view_shown(): i32 { return viewDebugShown(); }
 export function debug_view_log(): i32 { return viewDebugLogCount(); }
 export function debug_click(x: f32, y: f32): void { viewDebugClick(x, y); }
+export function debug_view_next_variant(): i32 { return viewDebugNextVariant(); }
+export function debug_set_variant(v: i32): void { viewDebugSetVariant(v); }
+export function debug_start(): void { viewDebugStart(); }

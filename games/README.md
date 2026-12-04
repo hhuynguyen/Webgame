@@ -108,3 +108,6 @@ so a peer cannot impersonate another player.
 - `quyen-luc-ngam/test.mjs`: the full bluffing-game rules, with every player as a separate
   instance on an in-memory message bus (challenges, blocks, exchange, the Inquisitor variant,
   timeouts, and a 40-game random soak that checks card conservation).
+- `tien-len-mien-nam/test.mjs`: card order, valid sets, beating and chặt rules, tới trắng, the
+  first-game 3♠ opening, pass / new vòng, chặt scoring, and soaks over a bus that drops
+  self-addressed messages like the real client (seat 0 must call its dealer directly).

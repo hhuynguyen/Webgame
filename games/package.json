@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tetris-battle/test.mjs && node quyen-luc-ngam/test.mjs"
+    "test": "node tetris-battle/test.mjs && node quyen-luc-ngam/test.mjs && node tien-len-mien-nam/test.mjs"
   },
   "devDependencies": {
     "assemblyscript": "^0.28.21",

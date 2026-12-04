@@ -1,7 +1,7 @@
 // Authoritative Tiến Lên Miền Nam dealer (runs on Player 0).
 import { netSendReliable, randU32 } from "./host";
 import {
-  calcThoiPenalty, canBeat, cardRank, checkToiTrang, chopPoints, evalCombo, evalHigh,
+  calcThoiPenalty, canBeat, cardRank, checkToiTrang, chopPoints, containsCard, evalCombo, evalHigh,
   evalLen, evalType, findBotMove, isChop, sortCards,
 } from "./rules";
 import {
@@ -9,7 +9,7 @@ import {
   EV_3_DOI_THONG, EV_4_DOI_THONG, EV_CHAT_DOI_HEO, EV_CHAT_HEO, EV_DEAL, EV_HEO, EV_PASS,
   EV_PLAY, EV_ROUND_WIN, EV_TOI_TRANG, EV_TU_QUY, HAND_MAX, MAX_PLAYERS, MSG_HELLO, MSG_PASS,
   MSG_PLAY, MSG_REMATCH, MSG_STATE, OFF_BOTS, OFF_COUNTS, OFF_EV_ACTOR, OFF_EV_BONUS,
-  OFF_EV_SEQ, OFF_EV_TARGET, OFF_EV_TYPE, OFF_MUST_3S, OFF_MY_HAND, OFF_MY_LEN, OFF_PASSED,
+  OFF_EV_SEQ, OFF_EV_TARGET, OFF_EV_TYPE, OFF_MUST_CARD, NO_CARD, OFF_MY_HAND, OFF_MY_LEN, OFF_PASSED,
   OFF_PHASE, OFF_ROUND, OFF_SCORES, OFF_SEATS, OFF_SHUFFLE_MS, OFF_TABLE_OWNER, OFF_TBL_CARDS,
   OFF_TBL_HIGH, OFF_TBL_LEN, OFF_TBL_TYPE, OFF_THOI, OFF_TOI_TRANG, OFF_TURN, OFF_WINNER,
   PH_PLAYING, PH_ROUND_OVER, PH_SHUFFLE, SHUFFLE_MS, STATE_LEN, TOI_NONE,
@@ -39,7 +39,8 @@ let tableOwner: i32 = 255;
 let tableLen: i32 = 0;
 let tableType: i32 = COMBO_INVALID;
 let tableHigh: i32 = 0;
-let must3S: bool = false;
+// Card the opening play of the first round must contain (3♠, or the lowest dealt card); -1 = none.
+let mustCard: i32 = -1;
 let winner: i32 = 255;
 let lastWinner: i32 = -1;
 let toiTrangKind: i32 = TOI_NONE;
@@ -87,7 +88,7 @@ function buildStateFor(seat: i32): void {
   store<u8>(OUT_BUF, soloBots ? 1 : 0, OFF_BOTS);
   store<u8>(OUT_BUF, <u8>turn, OFF_TURN);
   store<u8>(OUT_BUF, <u8>tableOwner, OFF_TABLE_OWNER);
-  store<u8>(OUT_BUF, must3S ? 1 : 0, OFF_MUST_3S);
+  store<u8>(OUT_BUF, <u8>(mustCard >= 0 ? mustCard : NO_CARD), OFF_MUST_CARD);
   store<u8>(OUT_BUF, <u8>winner, OFF_WINNER);
   store<u16>(OUT_BUF, <u16>round, OFF_ROUND);
   store<u16>(OUT_BUF, <u16>evSeq, OFF_EV_SEQ);
@@ -175,16 +176,18 @@ function startRound(r: i32): void {
   toiTrangKind = TOI_NONE;
 
   if (r == 0 || lastWinner < 0 || lastWinner >= seatCount) {
+    // First game: whoever holds 3♠ leads with it. With 2-3 players 3♠ may be undealt, then
+    // the holder of the lowest dealt card leads with that card.
     if (holder3S >= 0) {
       turn = holder3S;
-      must3S = true;
+      mustCard = 0;
     } else {
       turn = minSeat;
-      must3S = false;
+      mustCard = minCard;
     }
   } else {
     turn = lastWinner;
-    must3S = false;
+    mustCard = -1;
   }
 
   pushEvent(EV_DEAL, turn, 255, 0);
@@ -258,11 +261,7 @@ function applyPlay(seat: i32, cards: StaticArray<u8>, count: i32): bool {
   const t = evalCombo(cards, count);
   if (t == COMBO_INVALID) return false;
 
-  if (must3S) {
-    let has3S = false;
-    for (let i = 0; i < count; i++) if (<i32>cards[i] == 0) has3S = true;
-    if (!has3S) return false;
-  }
+  if (!containsCard(cards, count, mustCard)) return false;
 
   if (!canBeat(tableType, tableLen, tableHigh, evalType, evalLen, evalHigh)) return false;
 
@@ -311,7 +310,7 @@ function applyPlay(seat: i32, cards: StaticArray<u8>, count: i32): bool {
   }
 
   removeCardsFromHand(seat, TMP_PLAY, count);
-  must3S = false;
+  mustCard = -1;
 
   tableType = evalType;
   tableLen = evalLen;
@@ -394,7 +393,7 @@ export function dealerUpdate(dt: f32): void {
     if (botTimer >= 850) {
       botTimer = 0;
       const n = copySeatHand(turn);
-      const len = findBotMove(SEAT_HAND, n, tableType, tableLen, tableHigh, must3S, BOT_MOVE);
+      const len = findBotMove(SEAT_HAND, n, tableType, tableLen, tableHigh, mustCard, BOT_MOVE);
       if (len > 0) {
         if (!applyPlay(turn, BOT_MOVE, len)) applyPass(turn);
       } else {
@@ -447,10 +446,10 @@ export function dealerDebugSetHand(seat: i32, ptr: usize, len: i32): void {
   broadcastState();
 }
 
-export function dealerDebugSetTurn(seat: i32, require3S: bool): void {
+export function dealerDebugSetTurn(seat: i32, requiredCard: i32): void {
   if (seat < 0 || seat >= seatCount) return;
   turn = seat;
-  must3S = require3S;
+  mustCard = requiredCard >= 0 && requiredCard < DECK_SIZE ? requiredCard : -1;
   clearTableFor(seat);
   broadcastState();
 }

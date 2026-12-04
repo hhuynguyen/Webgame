@@ -335,26 +335,33 @@ function findConsecPairs(hand: StaticArray<u8>, len: i32, pairs: i32, minHigh: i
   return 0;
 }
 
+/** True when `cards` contains `mustCard` (or no card is required). */
+export function containsCard(cards: StaticArray<u8>, len: i32, mustCard: i32): bool {
+  if (mustCard < 0) return true;
+  for (let i = 0; i < len; i++) if (<i32>cards[i] == mustCard) return true;
+  return false;
+}
+
 export function findBotMove(
   hand: StaticArray<u8>, len: i32,
-  tableType: i32, tableLen: i32, tableHigh: i32, must3S: bool,
+  tableType: i32, tableLen: i32, tableHigh: i32, mustCard: i32,
   out: StaticArray<u8>,
 ): i32 {
   if (len <= 0) return 0;
 
   if (tableType == COMBO_INVALID) {
-    if (must3S) {
-      // Lead straight or pair with 3♠, else single 3♠
+    if (mustCard >= 0) {
+      // Opening play must contain mustCard: straight, then pair / triple of its rank, else single.
       for (let sl = 5; sl >= 3; sl--) {
-        if (findLowestStraight(hand, len, sl, -1, 0, out) > 0) return sl;
+        if (findLowestStraight(hand, len, sl, -1, mustCard, out) > 0) return sl;
       }
-      if (len >= 2 && cardRank(<i32>hand[1]) == 0) {
-        out[0] = hand[0];
-        out[1] = hand[1];
-        return 2;
+      const r = cardRank(mustCard);
+      let k = 0;
+      out[k++] = <u8>mustCard;
+      for (let i = 0; i < len && k < 2; i++) {
+        if (cardRank(<i32>hand[i]) == r && <i32>hand[i] != mustCard) out[k++] = hand[i];
       }
-      out[0] = hand[0];
-      return 1;
+      return k;
     }
     // Free lead: prefer 3-5 card straight, then pair, then lowest single
     for (let sl = 5; sl >= 3; sl--) {

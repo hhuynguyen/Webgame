@@ -15,11 +15,13 @@ const PH = {
   LOBBY: 0, ACTION: 1, CHALLENGE: 2, BLOCK: 3, BLOCK_CHALLENGE: 4, REVEAL: 5, LOSE: 6,
   EXCHANGE: 7, EXAMINE_SHOW: 8, EXAMINE_DECIDE: 9, OVER: 10, PROVE: 11,
 };
-const MSG = { HELLO: 1, ACTION: 2, CHALLENGE: 3, PASS: 4, BLOCK: 5, LOSE: 6, EXCHANGE: 7, SHOW: 8, DECIDE: 9, START: 10, PROVE: 11 };
+const MSG = { HELLO: 1, ACTION: 2, CHALLENGE: 3, PASS: 4, BLOCK: 5, LOSE: 6, EXCHANGE: 7, SHOW: 8, DECIDE: 9, START: 10, PROVE: 11, VARIANT: 12 };
 
 class Table {
-  constructor(count, seed = 12345) {
+  constructor(count, seed = 12345, offline = []) {
     this.count = count;
+    // Players that have not loaded the game yet: messages to and from them are lost.
+    this.offline = new Set(offline);
     this.queue = [];
     this.sounds = [];
     let rng = seed >>> 0 || 1;
@@ -64,6 +66,7 @@ class Table {
   }
 
   deliver(to, from, bytes) {
+    if (this.offline.has(to) || this.offline.has(from)) return;
     const g = this.games[to];
     new Uint8Array(g.memory.buffer, g.net_buffer_ptr(), bytes.length).set(bytes);
     g.game_on_message(from, bytes.length);
@@ -453,6 +456,33 @@ test('ambassador exchange keeps hand size and conserves the deck', () => {
   assert.equal(t.dealer.debug_role(0, 0), pool[0]);
   assert.equal(t.dealer.debug_role(0, 1), pool[2]);
   assert.deepEqual(t.roleCounts(), before);
+});
+
+test('deck choice in the lobby is synced to every player, late joiners included', () => {
+  const t = new Table(3, 12345, [2]);
+  t.tick(100);
+  for (const g of t.games.slice(0, 2)) assert.equal(g.debug_view_next_variant(), 0);
+  t.games[0].debug_set_variant(1);
+  t.pump();
+  assert.equal(t.games[0].debug_view_next_variant(), 1, 'dealer sees its choice');
+  assert.equal(t.games[1].debug_view_next_variant(), 1, 'peer sees the dealer choice');
+  // A non-dealer cannot change the deck.
+  t.send(1, MSG.VARIANT, 0);
+  assert.equal(t.games[1].debug_view_next_variant(), 1);
+  // Player 2 loads late: its HELLO answer carries the current deck.
+  t.offline.clear();
+  t.tick(1100);
+  assert.equal(t.games[2].debug_view_next_variant(), 1, 'late joiner sees the deck');
+  t.games[0].debug_set_variant(0);
+  t.pump();
+  assert.ok(t.games.every((g) => g.debug_view_next_variant() === 0), 'toggle back reaches everyone');
+  t.games[0].debug_set_variant(1);
+  t.pump();
+  // The dealer's start button uses the synced choice.
+  t.games[0].debug_start();
+  t.pump();
+  assert.equal(t.phase, PH.ACTION);
+  assert.equal(t.roleCounts().get(R.INQUISITOR), 3);
 });
 
 test('inquisitor variant: exchange draws 1, examine can force a swap', () => {

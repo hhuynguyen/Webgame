@@ -8,7 +8,9 @@ export const PH_SHUFFLE: i32 = 0;
 export const PH_PLAYING: i32 = 1;
 export const PH_ROUND_OVER: i32 = 2;
 
-export const SHUFFLE_MS: f32 = 1650;
+// Shuffle + deal animation: riffle for RIFFLE_MS, then deal the cards one by one.
+export const SHUFFLE_MS: f32 = 2800;
+export const RIFFLE_MS: f32 = 1100;
 
 // Reliable network messages
 export const MSG_HELLO: i32 = 1;
@@ -54,7 +56,7 @@ export const TOI_6_DOI: i32 = 4;
 //   3 u8  soloBots (1 if single-player vs bots)
 //   4 u8  turn (0..3)
 //   5 u8  tableOwner (0..3 or 255)
-//   6 u8  must3S (0/1)
+//   6 u8  mustCard: card the opening play must contain (3♠, or the lowest dealt card), 255 = none
 //   7 u8  winner (0..3 or 255)
 //   8 u16 round
 //  10 u16 evSeq
@@ -81,7 +83,8 @@ export const OFF_SEATS: i32 = 2;
 export const OFF_BOTS: i32 = 3;
 export const OFF_TURN: i32 = 4;
 export const OFF_TABLE_OWNER: i32 = 5;
-export const OFF_MUST_3S: i32 = 6;
+export const OFF_MUST_CARD: i32 = 6;
+export const NO_CARD: i32 = 255;
 export const OFF_WINNER: i32 = 7;
 export const OFF_ROUND: i32 = 8;
 export const OFF_EV_SEQ: i32 = 10;

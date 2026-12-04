@@ -8,10 +8,10 @@ import {
   EV_DECLARE, EV_ELIMINATED, EV_EXAMINE, EV_EXAMINE_RETURN, EV_EXCHANGE, EV_FORCE_SWAP, EV_LOSE,
   EV_NONE, EV_START, EV_SWAP, EV_TRUTH, EV_TURN, EV_WIN, F_ALIVE, F_REVEALED0, F_REVEALED1,
   MAX_PLAYERS, MSG_ACTION, MSG_BLOCK, MSG_CHALLENGE, MSG_DECIDE, MSG_EXCHANGE, MSG_HELLO, MSG_LOSE,
-  MAX_COINS, MSG_PASS, MSG_PROVE, MSG_SHOW, MSG_START, MSG_STATE, MUST_COUP_COINS, NOBODY, PH_ACTION, PH_BLOCK,
+  MAX_COINS, MSG_PASS, MSG_PROVE, MSG_SHOW, MSG_START, MSG_STATE, MSG_VARIANT, MUST_COUP_COINS, NOBODY, PH_ACTION, PH_BLOCK,
   PH_BLOCK_CHALLENGE, PH_CHALLENGE, PH_EXAMINE_DECIDE, PH_EXAMINE_SHOW, PH_EXCHANGE, PH_LOBBY,
   PH_LOSE, PH_OVER, PH_PROVE, PH_REVEAL, R_AMBASSADOR, R_DUKE, R_INQUISITOR, S_ACTION, S_BLOCKER,
-  S_CHALLENGER, S_CLAIM_ROLE, S_CLAIMANT, S_COUNT, S_DECK, S_ELIGIBLE, S_EV, S_EV_A, S_EV_AMOUNT,
+  S_CHALLENGER, S_CLAIM_ROLE, S_CLAIMANT, S_COUNT, S_DECK, S_ELIGIBLE, S_EV, S_EV_A, S_NEXT_VARIANT, S_EV_AMOUNT,
   S_EV_B, S_EV_CARD, S_EV_ROLE, S_KEEP, S_LEN, S_LOSE_CAUSE, S_LOSER, S_PASSED, S_PHASE,
   S_PLAYERS, S_POOL, S_POOL_COUNT, S_READY, S_SEQ, S_SHOWN_CARD, S_SHOWN_ROLE, S_TARGET,
   S_TIMER_LEFT, S_TIMER_TOTAL, S_TURN, S_TYPE, S_VARIANT, S_WINNER, TREASURY, actionCost,
@@ -42,6 +42,8 @@ const OUT: usize = memory.data(64);
 let count: i32 = 0;
 let selfIndex: i32 = 0;
 let variant: i32 = 0;
+// Deck picked by the dealer for the next game; broadcast in every state so late joiners see it.
+let nextVariant: i32 = 0;
 const deck = new StaticArray<i32>(16);
 let deckCount: i32 = 0;
 const coins = new StaticArray<i32>(MAX_PLAYERS);
@@ -184,6 +186,7 @@ function writeState(to: i32, ev: i32, a: i32, b: i32, role: i32, amount: i32, ca
   store<u8>(OUT + <usize>S_READY, <u8>readyMask);
   store<u8>(OUT + <usize>S_BLOCKER, <u8>blocker);
   store<u8>(OUT + <usize>S_LOSE_CAUSE, <u8>loseCause);
+  store<u8>(OUT + <usize>S_NEXT_VARIANT, <u8>nextVariant);
   // Private parts: the exchange pool for the actor, the examined card for the Inquisitor.
   if (phase == PH_EXCHANGE && to == turn) {
     store<u8>(OUT + <usize>S_POOL_COUNT, <u8>poolCount);
@@ -532,10 +535,20 @@ export function dealerHandle(from: i32, ptr: usize, len: i32): void {
   const a = <i32>load<u8>(ptr + 3);
   const b = <i32>load<u8>(ptr + 4);
 
+  if (type == MSG_VARIANT) {
+    if (from != selfIndex || (phase != PH_LOBBY && phase != PH_OVER)) return;
+    nextVariant = a != 0 ? 1 : 0;
+    // In the lobby the shown deck is the next deck; after a game keep the old one for the log.
+    if (phase == PH_LOBBY) variant = nextVariant;
+    dirty = true;
+    flush();
+    return;
+  }
   if (type == MSG_START) {
     const allReady = readyMask == (1 << count) - 1;
     if (from != selfIndex || count < 2 || !allReady || (phase != PH_LOBBY && phase != PH_OVER)) return;
     variant = a;
+    nextVariant = a != 0 ? 1 : 0;
     startGame();
     return;
   }

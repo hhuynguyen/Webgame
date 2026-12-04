@@ -20,12 +20,12 @@ import {
   EV_DECLARE, EV_ELIMINATED, EV_EXAMINE, EV_EXAMINE_RETURN, EV_EXCHANGE, EV_FORCE_SWAP, EV_LOSE,
   EV_NONE, EV_START, EV_SWAP, EV_TRUTH, EV_TURN, EV_WIN, F_ALIVE, F_REVEALED0, F_REVEALED1,
   IMG_BACK, IMG_COIN, IMG_COIN_EAGLE, IMG_TABLE, MAX_PLAYERS, MSG_ACTION, MSG_BLOCK, MSG_CHALLENGE,
-  MSG_DECIDE, MSG_EXCHANGE, MSG_HELLO, MSG_LOSE, MSG_PASS, MSG_PROVE, MSG_SHOW, MSG_START, MSG_STATE,
+  MSG_DECIDE, MSG_EXCHANGE, MSG_HELLO, MSG_LOSE, MSG_PASS, MSG_PROVE, MSG_SHOW, MSG_START, MSG_STATE, MSG_VARIANT,
   MUST_COUP_COINS, NOBODY, PH_ACTION, PH_BLOCK, PH_BLOCK_CHALLENGE, PH_CHALLENGE,
   PH_EXAMINE_DECIDE, PH_EXAMINE_SHOW, PH_EXCHANGE, PH_LOBBY, PH_LOSE, PH_OVER, PH_PROVE, PH_REVEAL,
   R_AMBASSADOR, R_ASSASSIN, R_CAPTAIN, R_CONTESSA, R_DUKE, R_INQUISITOR, ROLE_COLORS, ROLE_NAMES,
   S_ACTION, S_BLOCKER, S_CHALLENGER, S_CLAIM_ROLE, S_CLAIMANT, S_COUNT, S_DECK, S_ELIGIBLE, S_EV,
-  S_EV_A, S_EV_AMOUNT, S_EV_B, S_EV_CARD, S_EV_ROLE, S_KEEP, S_LEN, S_LOSE_CAUSE, S_LOSER,
+  S_EV_A, S_EV_AMOUNT, S_EV_B, S_EV_CARD, S_EV_ROLE, S_KEEP, S_LEN, S_LOSE_CAUSE, S_LOSER, S_NEXT_VARIANT,
   S_PASSED, S_PHASE, S_PLAYERS, S_POOL, S_POOL_COUNT, S_READY, S_SEQ, S_SHOWN_CARD,
   S_SHOWN_ROLE, S_TARGET, S_TIMER_LEFT, S_TIMER_TOTAL, S_TURN, S_TYPE, S_VARIANT, S_WINNER,
   TREASURY, actionCost, actionNeedsTarget, actionRole, canBlockWith,
@@ -98,7 +98,7 @@ const roles = new StaticArray<i32>(MAX_PLAYERS * 2);
 let pendingAction: i32 = 0; // waiting for a target click
 let keepMask: i32 = 0;
 let respondedSeq: i32 = -1; // hides response buttons right after a click
-let chosenVariant: i32 = 0;
+let chosenVariant: i32 = 0; // next game's deck, as broadcast by the dealer
 let helloTimer: f32 = 0;
 let clock: f32 = 0;
 let dealClock: f32 = 99999;
@@ -275,6 +275,7 @@ export function viewOnState(ptr: usize, len: i32): void {
   shownCard = shownRole > 0 ? <i32>load<u8>(ptr + <usize>S_SHOWN_CARD) : -1;
   blocker = load<u8>(ptr + <usize>S_BLOCKER);
   loseCause = load<u8>(ptr + <usize>S_LOSE_CAUSE);
+  chosenVariant = load<u8>(ptr + <usize>S_NEXT_VARIANT) != 0 ? 1 : 0;
   for (let p = 0; p < MAX_PLAYERS; p++) {
     const base = ptr + <usize>(S_PLAYERS + p * 4);
     coins[p] = load<u8>(base);
@@ -547,7 +548,8 @@ function runCommand(): void {
   } else if (c == CMD_START) {
     sendIntent(MSG_START, chosenVariant, 0);
   } else if (c == CMD_VARIANT) {
-    chosenVariant = chosenVariant != 0 ? 0 : 1;
+    // The dealer applies it and broadcasts the state, so every seat shows the same deck.
+    sendIntent(MSG_VARIANT, chosenVariant != 0 ? 0 : 1, 0);
     playSound(SND_FLIP, 0);
   }
 }
@@ -1162,12 +1164,15 @@ function drawLobby(): void {
   } else {
     setFont(FONT_SANS);
     setTextAlign(ALIGN_CENTER);
-    text("Chờ chủ phòng chọn bộ bài và bắt đầu…", TABLE_W / 2, 470, 16, C_DIM);
+    setFont(FONT_BOLD);
+    text(chosenVariant != 0 ? "Bộ bài: Điều Tra Viên" : "Bộ bài: Cơ bản", TABLE_W / 2, 462, 18, chosenVariant != 0 ? 0xf472b6 : 0x34d399);
+    setFont(FONT_SANS);
+    text("Chờ chủ phòng chọn bộ bài và bắt đầu…", TABLE_W / 2, 486, 16, C_DIM);
   }
 }
 
 function chosenVariantShown(): i32 {
-  return isDealer ? chosenVariant : variant;
+  return chosenVariant;
 }
 
 function drawGameOver(): void {
@@ -1179,7 +1184,7 @@ function drawGameOver(): void {
   } else {
     setFont(FONT_SANS);
     setTextAlign(ALIGN_CENTER);
-    text("Chờ chủ phòng mở ván mới…", TABLE_W / 2, BUTTON_Y + 40, 16, C_DIM);
+    text(chosenVariant != 0 ? "Chờ chủ phòng mở ván mới… (bộ bài: Điều Tra Viên)" : "Chờ chủ phòng mở ván mới… (bộ bài: Cơ bản)", TABLE_W / 2, BUTTON_Y + 40, 16, C_DIM);
   }
 }
 
@@ -1378,6 +1383,18 @@ export function viewRender(): void {
 
 // ---------- test hooks ----------
 
+export function viewDebugNextVariant(): i32 {
+  return chosenVariant;
+}
+/** Presses the lobby deck button until the shown deck is `v`. */
+export function viewDebugSetVariant(v: i32): void {
+  if ((chosenVariant != 0) != (v != 0)) { cmd = CMD_VARIANT; cmdArg = 0; runCommand(); }
+}
+export function viewDebugStart(): void {
+  cmd = CMD_START;
+  cmdArg = 0;
+  runCommand();
+}
 export function viewDebugPhase(): i32 {
   return phase;
 }
