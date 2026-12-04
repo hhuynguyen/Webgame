@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Thủ thành sci-fi co-op 1-4 người: 2 chương × 20 đợt, kinh tế lãi suất kiểu Green TD, 4 trụ khắc chế 4 loại giáp, boss ở đợt 10/20/30/40. Tiến độ chương lưu theo tài khoản.",
   "wasm": "game.wasm",
+  "thumbnail": "assets/thumbnail.svg",
   "canvas": {
     "width": 1280,
     "height": 720

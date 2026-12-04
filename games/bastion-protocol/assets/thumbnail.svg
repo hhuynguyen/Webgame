@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="space" x2="0" y2="1">
+      <stop stop-color="#090e24"/>
+      <stop offset="1" stop-color="#1b2451"/>
+    </linearGradient>
+    <linearGradient id="core" x2="0" y2="1">
+      <stop stop-color="#a5f3fc"/>
+      <stop offset=".5" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+    <filter id="aura" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#space)"/>
+  <g fill="#bfdbfe" opacity=".65">
+    <circle cx="66" cy="91" r="1.5"/><circle cx="131" cy="56" r="1"/><circle cx="532" cy="76" r="1.5"/>
+    <circle cx="584" cy="137" r="1"/><circle cx="460" cy="45" r="1"/><circle cx="91" cy="153" r="1"/>
+  </g>
+  <path d="M0 257h640v103H0z" fill="#111a38"/>
+  <path d="M0 281h640" stroke="#38bdf8" stroke-opacity=".28" stroke-width="2"/>
+  <path d="M0 308h640" stroke="#38bdf8" stroke-opacity=".13" stroke-width="1"/>
+  <path d="M25 285h590" stroke="#22d3ee" stroke-opacity=".5" stroke-dasharray="14 12" stroke-width="3"/>
+  <path d="M297 267 346 267 379 345 265 345z" fill="#0ea5e9" opacity=".18" filter="url(#aura)"/>
+  <path d="M309 269h28l27 70h-82z" fill="#38bdf8" opacity=".16"/>
+  <g stroke="#93c5fd" stroke-width="3">
+    <path d="M78 260h22v-54l-11-18-11 18z" fill="#1e3a8a"/>
+    <path d="M70 260h38v9H70z" fill="#334155"/>
+    <path d="M537 260h22v-54l-11-18-11 18z" fill="#1e3a8a"/>
+    <path d="M529 260h38v9h-38z" fill="#334155"/>
+  </g>
+  <g fill="url(#core)" stroke="#cffafe" stroke-width="2">
+    <path d="m320 115 38 22v52l-38 22-38-22v-52z"/>
+    <path d="m320 72 22 13v25l-22 13-22-13V85z"/>
+    <path d="M283 155h-42l-16 20 16 20h42z"/>
+    <path d="M357 155h42l16 20-16 20h-42z"/>
+  </g>
+  <circle cx="320" cy="165" r="72" fill="none" stroke="#22d3ee" stroke-opacity=".32" stroke-width="2"/>
+  <circle cx="320" cy="165" r="87" fill="none" stroke="#818cf8" stroke-opacity=".18" stroke-width="1" stroke-dasharray="5 8"/>
+  <rect x="132" y="20" width="376" height="56" rx="28" fill="#080d20" fill-opacity=".92" stroke="#22d3ee" stroke-width="2"/>
+  <text x="320" y="57" text-anchor="middle" fill="#e0f2fe" font-family="system-ui,sans-serif" font-size="29" font-weight="900" letter-spacing="3">BASTION PROTOCOL</text>
+  <text x="320" y="337" text-anchor="middle" fill="#7dd3fc" font-family="system-ui,sans-serif" font-size="13" font-weight="700" letter-spacing="4">HOLD THE LINE · TOGETHER</text>
+</svg>

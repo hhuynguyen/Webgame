@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Bài Tiến Lên Miền Nam 52 lá (2-4 người P2P hoặc đấu 3 Bot). Hỗ trợ chặt Heo, 3 đôi thông, tứ quý, 4 đôi thông, tới trắng và hiệu ứng xào bài.",
   "wasm": "game.wasm",
+  "thumbnail": "assets/thumbnail.svg",
   "canvas": {
     "width": 1280,
     "height": 720
