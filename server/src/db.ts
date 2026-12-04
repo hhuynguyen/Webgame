@@ -85,6 +85,17 @@ CREATE TABLE IF NOT EXISTS game_saves (
   UNIQUE(game_id, user_id, slot)
 );
 CREATE INDEX IF NOT EXISTS game_saves_lookup ON game_saves(game_id, updated_at DESC);
+
+-- Campaign stages (chapters) a user has cleared, credited to everyone in the winning room.
+CREATE TABLE IF NOT EXISTS game_progress (
+  game_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stage INTEGER NOT NULL,
+  clears INTEGER NOT NULL DEFAULT 1,
+  first_cleared_at INTEGER NOT NULL,
+  last_cleared_at INTEGER NOT NULL,
+  PRIMARY KEY (game_id, user_id, stage)
+);
 `;
 
 export const db = new Database(path.join(DATA_DIR, 'hub.db'));

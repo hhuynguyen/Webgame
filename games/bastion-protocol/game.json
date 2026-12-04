@@ -1,0 +1,93 @@
+{
+  "abi": 1,
+  "id": "bastion-protocol",
+  "name": "Bastion Protocol",
+  "version": "1.0.0",
+  "description": "Thủ thành sci-fi co-op 1-4 người: 2 chương × 20 đợt, kinh tế lãi suất kiểu Green TD, 4 trụ khắc chế 4 loại giáp, boss ở đợt 10/20/30/40. Tiến độ chương lưu theo tài khoản.",
+  "wasm": "game.wasm",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "maxPlayers": 4,
+  "tags": [
+    "Tower Defense",
+    "Co-op"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "label": "Xây / chọn trụ"
+    },
+    {
+      "keys": [
+        "Space"
+      ],
+      "label": "Sẵn sàng"
+    },
+    {
+      "keys": [
+        "Z",
+        "X"
+      ],
+      "label": "Nâng cấp A / B"
+    },
+    {
+      "keys": [
+        "C"
+      ],
+      "label": "Bỏ chọn"
+    }
+  ],
+  "assets": [
+    "assets/head-0.png",
+    "assets/head-1.png",
+    "assets/head-2.png",
+    "assets/head-3.png",
+    "assets/head-4.png",
+    "assets/head-5.png",
+    "assets/head-6.png",
+    "assets/head-7.png",
+    "assets/head-8.png",
+    "assets/head-9.png",
+    "assets/head-10.png",
+    "assets/head-11.png",
+    "assets/head-12.png",
+    "assets/head-13.png",
+    "assets/head-14.png",
+    "assets/head-15.png",
+    "assets/head-16.png",
+    "assets/head-17.png",
+    "assets/head-18.png",
+    "assets/head-19.png",
+    "assets/base-0.png",
+    "assets/base-1.png",
+    "assets/base-2.png",
+    "assets/base-3.png",
+    "assets/creep-0.png",
+    "assets/creep-1.png",
+    "assets/creep-2.png",
+    "assets/creep-3.png",
+    "assets/creep-4.png",
+    "assets/creep-5.png",
+    "assets/creep-6.png",
+    "assets/boss-0.png",
+    "assets/boss-1.png",
+    "assets/boss-2.png",
+    "assets/boss-3.png",
+    "assets/core-1.png",
+    "assets/core-2.png",
+    "assets/path-v-1.png",
+    "assets/path-h-1.png",
+    "assets/path-x-1.png",
+    "assets/pad-1.png",
+    "assets/path-v-2.png",
+    "assets/path-h-2.png",
+    "assets/path-x-2.png",
+    "assets/pad-2.png",
+    "assets/ground-1.jpg",
+    "assets/ground-2.jpg"
+  ]
+}

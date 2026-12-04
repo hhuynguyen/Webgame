@@ -186,6 +186,8 @@ export type ClientMessage =
   | { type: 'signal'; to: string; payload: SignalPayload }
   | { type: 'start_game' }
   | { type: 'rematch_request' }
+  /** Host reports that the room just cleared a campaign stage (1-based). */
+  | { type: 'report_progress'; stage: number }
   | { type: 'chat_send'; channel: ChatChannel; text: string }
   | { type: 'dm_send'; toUserId: number; text: string }
   | { type: 'dm_history'; userId: number }
@@ -201,7 +203,8 @@ export type ServerMessage =
   | { type: 'room_left' }
   | { type: 'peer_left'; peerId: string; username: string }
   | { type: 'signal'; from: string; payload: SignalPayload }
-  | { type: 'game_start'; players: PeerInfo[]; seed?: number }
+  /** progress[i] = highest stage players[i] has cleared in this game (0 = none). */
+  | { type: 'game_start'; players: PeerInfo[]; seed?: number; progress: number[] }
   | { type: 'rematch_invite'; fromPeerId: string; fromUsername: string; readyPeerIds: string[]; total: number }
   | { type: 'error'; message: string }
   | { type: 'notice'; message: string }

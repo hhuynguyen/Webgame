@@ -25,6 +25,7 @@ import { isRecord } from '../lib/guards';
  *   stroke_ellipse(cx, cy, rx, ry, width: f32, color)
  *   net_send_reliable(to: i32, ptr, len)     ordered + reliable; to = player index or -1 for all
  *   rand_u32(): i32                          crypto-strength random (not shared between peers)
+ *   report_progress(stage: i32)              host only: the room cleared campaign stage `stage`
  *   abort(msg, file, line, col)              AssemblyScript runtime abort
  *   clear() also resets alpha, glow, align, font, max width and origin.
  *
@@ -35,6 +36,7 @@ import { isRecord } from '../lib/guards';
  *   game_pointer(x: f32, y: f32, buttons: i32)
  *   game_on_message(fromIndex, len)   reliable message in the net buffer (else game_on_packet)
  *   game_player_name(index, len)      UTF-8 player name in the net buffer, called after game_init
+ *   game_player_progress(index, stage) highest stage the player cleared on their account
  */
 export const ABI_VERSION = 1;
 const MAX_PACKET_BYTES = 1200; // stay below typical SCTP/MTU limits
@@ -66,6 +68,8 @@ export interface GameHost {
   sendReliable?: (toIndex: number, bytes: Uint8Array<ArrayBuffer>) => void;
   /** Persists a game save snapshot to the server. */
   onSave?: (bytes: Uint8Array<ArrayBuffer>) => void;
+  /** The room cleared a campaign stage (sent by the host's game). */
+  onProgress?: (stage: number) => void;
 }
 
 const FONT_FAMILY = [
@@ -78,6 +82,8 @@ const TEXT_ALIGN: readonly CanvasTextAlign[] = ['left', 'center', 'right'];
 export interface GameInstance {
   readonly manifest: GameManifest;
   init(localIndex: number, playerCount: number, seed: number, names?: readonly string[]): void;
+  /** Tells the game each player's cleared campaign stage; call after init. */
+  setProgress(progress: readonly number[]): void;
   update(dtMs: number): void;
   render(): void;
   setInput(mask: number): void;
@@ -145,6 +151,7 @@ interface GameExports {
   game_pointer: WasmFn | null;
   game_on_message: WasmFn | null;
   game_player_name: WasmFn | null;
+  game_player_progress: WasmFn | null;
   game_load_save: WasmFn | null;
   save_buffer_ptr: WasmFn | null;
   save_buffer_size: WasmFn | null;
@@ -174,6 +181,7 @@ function readExports(exports: WebAssembly.Exports): GameExports {
     game_pointer: optional('game_pointer'),
     game_on_message: optional('game_on_message'),
     game_player_name: optional('game_player_name'),
+    game_player_progress: optional('game_player_progress'),
     game_load_save: optional('game_load_save'),
     save_buffer_ptr: optional('save_buffer_ptr'),
     save_buffer_size: optional('save_buffer_size'),
@@ -383,6 +391,9 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
       if (len <= 0 || len > MAX_PACKET_BYTES) return;
       host.send(bytes(ptr, len).slice());
     },
+    report_progress(stage: number): void {
+      if (Number.isInteger(stage) && stage >= 1) host.onProgress?.(stage);
+    },
     save_state(ptr: number, len: number): void {
       if (len <= 0 || len > MAX_SAVE_BYTES) return;
       host.onSave?.(bytes(ptr, len).slice());
@@ -420,6 +431,11 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
         while (utf8.length > MAX_NAME_BYTES) utf8 = encoder.encode((name = name.slice(0, -1)));
         if (writeNetBuffer(utf8)) setName(index, utf8.length);
       });
+    },
+    setProgress(progress) {
+      const setStage = game.game_player_progress;
+      if (!setStage) return;
+      progress.forEach((stage, index) => setStage(index, stage | 0));
     },
     update(dtMs) {
       game.game_update(dtMs);

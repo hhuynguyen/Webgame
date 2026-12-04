@@ -20,6 +20,8 @@ export interface GameSession {
   players: PeerInfo[];
   seed: number;
   matchId: number;
+  /** progress[i] = highest campaign stage players[i] has cleared in this game. */
+  progress: number[];
 }
 
 interface RoomStoreState {
@@ -44,6 +46,8 @@ interface RoomStoreState {
   leaveRoom: () => void;
   startGame: () => void;
   requestRematch: () => void;
+  /** Host only: the room cleared a campaign stage; the server credits every member. */
+  reportProgress: (stage: number) => void;
   clearError: () => void;
 }
 
@@ -172,6 +176,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
             players: message.players,
             seed: message.seed ?? seedFromRoomId(room?.id ?? ''),
             matchId: nextMatchId++,
+            progress: message.players.map((_, i) => message.progress[i] ?? 0),
           },
         });
         return;
@@ -268,6 +273,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
     leaveRoom: () => send({ type: 'leave_room' }),
     startGame: () => send({ type: 'start_game' }),
     requestRematch: () => send({ type: 'rematch_request' }),
+    reportProgress: (stage) => send({ type: 'report_progress', stage }),
     clearError: () => set({ error: null }),
   };
 });

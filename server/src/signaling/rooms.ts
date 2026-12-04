@@ -9,6 +9,7 @@ import type {
   ServerMessage,
   SignalPayload,
 } from '../protocol.js';
+import { MAX_STAGE, clearedStage, recordClear } from '../progress.js';
 import { verifyToken } from '../routes/auth.js';
 import { isRecord } from '../util.js';
 import { encodeRelayFrame, parseRelayFrame, toBuffer } from './relay.js';
@@ -36,6 +37,8 @@ interface Room {
   /** Join order; drives who initiates WebRTC offers. */
   members: Client[];
   rematchReady: Set<string>;
+  /** Stages already credited during the current match (one report per stage). */
+  reportedStages: Set<number>;
 }
 
 export interface SignalingOptions {
@@ -91,6 +94,10 @@ function parseClientMessage(raw: RawData): ClientMessage | null {
         : null;
     case 'join_room':
       return typeof data.roomId === 'string' ? { type: 'join_room', roomId: data.roomId } : null;
+    case 'report_progress':
+      return typeof data.stage === 'number' && Number.isInteger(data.stage) && data.stage >= 1 && data.stage <= MAX_STAGE
+        ? { type: 'report_progress', stage: data.stage }
+        : null;
     case 'signal': {
       const payload = parseSignalPayload(data.payload);
       return typeof data.to === 'string' && payload ? { type: 'signal', to: data.to, payload } : null;
@@ -186,6 +193,33 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
     for (const member of room.members) send(member, message);
   }
 
+  /** Starts (or restarts) a match, sending each member's campaign progress for the game. */
+  function broadcastStart(room: Room, seed?: number): void {
+    room.reportedStages.clear();
+    const state = toRoomState(room);
+    const progress = room.members.map((m) => (m.userId === null ? 0 : clearedStage(room.gameId, m.userId)));
+    broadcastRoom(room, { type: 'game_start', players: state.members, seed, progress });
+  }
+
+  /**
+   * The host's game reports a cleared stage. Stages unlock in order on the host's account, so
+   * a report counts only when the host had cleared the stage before it. Every member present
+   * at that moment is credited. This trusts the host's game: P2P matches have no server-side
+   * simulation to verify the win.
+   */
+  function reportProgress(client: Client, stage: number): void {
+    const room = client.roomId ? rooms.get(client.roomId) : undefined;
+    if (!room || !room.started || room.hostPeerId !== client.peerId || client.userId === null) return;
+    if (room.reportedStages.has(stage)) return;
+    if (clearedStage(room.gameId, client.userId) < stage - 1) {
+      return send(client, { type: 'error', message: 'Previous stage not cleared' });
+    }
+    room.reportedStages.add(stage);
+    const userIds = room.members.flatMap((m) => (m.userId === null ? [] : [m.userId]));
+    recordClear(room.gameId, userIds, stage);
+    broadcastRoom(room, { type: 'notice', message: `Đã lưu tiến độ: hoàn thành chương ${stage}` });
+  }
+
   function leaveRoom(client: Client): void {
     const room = client.roomId ? rooms.get(client.roomId) : undefined;
     client.roomId = null;
@@ -205,12 +239,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
       if (room.started && room.rematchReady.size > 0) {
         if (room.rematchReady.size >= room.members.length) {
           room.rematchReady.clear();
-          const state = toRoomState(room);
-          broadcastRoom(room, {
-            type: 'game_start',
-            players: state.members,
-            seed: crypto.randomInt(1, 0x7fffffff),
-          });
+          broadcastStart(room, crypto.randomInt(1, 0x7fffffff));
         } else {
           broadcastRoom(room, {
             type: 'rematch_invite',
@@ -284,6 +313,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
           started: false,
           members: [],
           rematchReady: new Set(),
+          reportedStages: new Set(),
         };
         rooms.set(room.id, room);
         joinRoom(client, room);
@@ -322,7 +352,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
         room.rematchReady.clear();
         const state = toRoomState(room);
         broadcastRoom(room, { type: 'room_state', room: state });
-        broadcastRoom(room, { type: 'game_start', players: state.members });
+        broadcastStart(room);
         broadcastLobby();
         for (const member of room.members) social.onRoomChanged(member);
         return;
@@ -334,12 +364,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
         room.rematchReady.add(client.peerId);
         if (room.rematchReady.size >= room.members.length) {
           room.rematchReady.clear();
-          const state = toRoomState(room);
-          broadcastRoom(room, {
-            type: 'game_start',
-            players: state.members,
-            seed: crypto.randomInt(1, 0x7fffffff),
-          });
+          broadcastStart(room, crypto.randomInt(1, 0x7fffffff));
         } else {
           broadcastRoom(room, {
             type: 'rematch_invite',
@@ -351,6 +376,10 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
         }
         return;
       }
+
+      case 'report_progress':
+        reportProgress(client, message.stage);
+        return;
 
       default:
         social.handle(client, message);

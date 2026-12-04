@@ -55,6 +55,7 @@ the files under `/games/<id>/`. Restart the server after adding a game.
 | `rand_u32` | `() -> i32` | crypto random, different on every peer (use for hidden information) |
 | `play_sound` | `(id: i32, param: i32)` | synthesized preset, ids in `client/src/engine/audio.ts` |
 | `save_state` | `(ptr: i32, len: i32)` | persists save snapshot (max 256 KiB) to server SQLite |
+| `report_progress` | `(stage: i32)` | host's game only: the room cleared campaign stage `stage` (1-based); the server credits every member, only if the host already cleared `stage - 1` |
 | `abort` | `(msg, file, line, col)` | AssemblyScript runtime error, throws on the host |
 
 `clear` also resets alpha, glow, text align, font, max text width and origin. A module may import any subset.
@@ -80,6 +81,9 @@ Optional exports:
   buffer. Without this export, reliable messages go to `game_on_packet`.
 - `game_player_name(index: i32, len: i32)`: called after `game_init` for each player, with the
   UTF-8 username in the net buffer.
+- `game_player_progress(index: i32, stage: i32)`: called after `game_init` for each player,
+  with the highest campaign stage that player cleared on their account (0 = none). Use it to
+  lock stages the host has not unlocked yet (see `bastion-protocol`).
 - `game_load_save(len: i32)`: called when loading a cloud save; bytes are written to
   `save_buffer_ptr()` (up to `save_buffer_size()`), or the net buffer if omitted.
 

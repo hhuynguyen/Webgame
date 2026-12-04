@@ -248,6 +248,7 @@ interface StageProps {
   gameId: string;
   manifestUrl: string;
   players: PeerInfo[];
+  progress: number[];
   selfPeerId: string;
   seed: number;
   aspect: number;
@@ -264,7 +265,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function Stage({ gameId, manifestUrl, players, selfPeerId, seed, aspect, onAspect, onFps, soundRef, onMutedChange, canvasRef }: StageProps) {
+function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspect, onAspect, onFps, soundRef, onMutedChange, canvasRef }: StageProps) {
   const [state, setState] = useState<'loading' | 'running' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
 
@@ -316,11 +317,13 @@ function Stage({ gameId, manifestUrl, players, selfPeerId, seed, aspect, onAspec
           .then(() => useToastStore.getState().push('Đã lưu tiến độ lên server'))
           .catch(() => useToastStore.getState().push('Lưu game thất bại'));
       },
+      onProgress: (stage) => useRoomStore.getState().reportProgress(stage),
     })
       .then((game) => {
         if (disposed) return;
         if (canvas.width > 0 && canvas.height > 0) onAspect(canvas.width / canvas.height);
         game.init(localIndex, players.length, seed, players.map((p) => p.username));
+        game.setProgress(progress);
 
         mesh?.setMessageHandler((peerId, data) => {
           const fromIndex = indexByPeer.get(peerId);
@@ -383,7 +386,7 @@ function Stage({ gameId, manifestUrl, players, selfPeerId, seed, aspect, onAspec
       sound.dispose();
       soundRef.current = null;
     };
-  }, [gameId, manifestUrl, players, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onMutedChange]);
+  }, [gameId, manifestUrl, players, progress, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onMutedChange]);
 
   const pad = `${STAGE_PAD_REM * 2}rem`;
   return (
@@ -492,6 +495,7 @@ export function GameArena() {
         gameId={info.id}
         manifestUrl={info.manifestUrl}
         players={game.players}
+        progress={game.progress}
         selfPeerId={selfPeerId}
         seed={game.seed}
         aspect={aspect}
