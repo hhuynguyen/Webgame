@@ -7,6 +7,17 @@ export interface UserRow {
   username: string;
   password: string;
   created_at: string;
+  is_admin: number;
+}
+
+export interface GameSaveRow {
+  id: number;
+  game_id: string;
+  user_id: number;
+  slot: string;
+  shared: number;
+  data: string;
+  updated_at: number;
 }
 
 export interface GameRow {
@@ -54,6 +65,26 @@ CREATE TABLE IF NOT EXISTS games (
   manifest_url TEXT NOT NULL,
   thumbnail_url TEXT
 );
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  code TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS game_saves (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  slot TEXT NOT NULL,
+  shared INTEGER NOT NULL DEFAULT 1,
+  data TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE(game_id, user_id, slot)
+);
+CREATE INDEX IF NOT EXISTS game_saves_lookup ON game_saves(game_id, updated_at DESC);
 `;
 
 export const db = new Database(path.join(DATA_DIR, 'hub.db'));
@@ -63,6 +94,11 @@ db.pragma('foreign_keys = ON');
 // Keep the page cache small (in KiB when negative) to respect the RAM budget.
 db.pragma('cache_size = -1024');
 db.exec(SCHEMA);
+
+const userCols = db.prepare<[], { name: string }>('PRAGMA table_info(users)').all();
+if (!userCols.some((c) => c.name === 'is_admin')) {
+  db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
+}
 
 export function closeDb(): void {
   if (db.open) db.close();

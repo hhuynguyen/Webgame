@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Gamepad2, LogOut, MessageCircle, Moon, RotateCw, Search, Sun } from 'lucide-react';
+import { ArrowRight, Gamepad2, KeyRound, LogOut, MessageCircle, Moon, RotateCw, Search, Shield, Sun } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useRoomStore, type ConnectionStatus } from '../stores/roomStore';
 import { socialBadge, useSocialStore } from '../stores/socialStore';
 import { useThemeStore } from '../stores/themeStore';
+import { AdminModal } from './AdminModal';
+import { ChangePasswordModal } from './ChangePasswordModal';
 import { Avatar } from './ui/Avatar';
 
 const STROKE = 1.75;
@@ -122,6 +124,8 @@ export function Header() {
   const panelOpen = useSocialStore((s) => s.panelOpen);
   const togglePanel = useSocialStore((s) => s.togglePanel);
   const badge = useSocialStore((s) => socialBadge(s) + s.unreadGlobal + s.unreadRoom);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const status = CONNECTION[connection];
 
   return (
@@ -174,6 +178,28 @@ export function Header() {
                 )}
               </button>
 
+              {user.isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setAdminOpen(true)}
+                  className="icon-btn text-primary-ink"
+                  aria-label="Admin Panel"
+                  title="Admin Panel"
+                >
+                  <Shield aria-hidden="true" className="h-5 w-5" strokeWidth={STROKE} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPwOpen(true)}
+                className="icon-btn"
+                aria-label="Đổi mật khẩu"
+                title="Đổi mật khẩu"
+              >
+                <KeyRound aria-hidden="true" className="h-4 w-4" strokeWidth={STROKE} />
+              </button>
+
               <div className="flex items-center gap-2 rounded-full border border-line py-1 pr-1 pl-1">
                 <Avatar name={user.username} size="sm" />
                 <span className="hidden max-w-32 truncate text-sm font-semibold text-heading sm:inline">
@@ -193,6 +219,8 @@ export function Header() {
           )}
         </div>
       </div>
+      {adminOpen && <AdminModal onClose={() => setAdminOpen(false)} />}
+      {pwOpen && <ChangePasswordModal onClose={() => setPwOpen(false)} />}
     </header>
   );
 }

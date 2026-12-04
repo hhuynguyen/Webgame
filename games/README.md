@@ -54,6 +54,7 @@ the files under `/games/<id>/`. Restart the server after adding a game.
 | `net_send_reliable` | `(to: i32, ptr: i32, len: i32)` | ordered + reliable, max 16 KiB; `to` = player index or `-1` for all |
 | `rand_u32` | `() -> i32` | crypto random, different on every peer (use for hidden information) |
 | `play_sound` | `(id: i32, param: i32)` | synthesized preset, ids in `client/src/engine/audio.ts` |
+| `save_state` | `(ptr: i32, len: i32)` | persists save snapshot (max 256 KiB) to server SQLite |
 | `abort` | `(msg, file, line, col)` | AssemblyScript runtime error, throws on the host |
 
 `clear` also resets alpha, glow, text align, font, max text width and origin. A module may import any subset.
@@ -79,6 +80,8 @@ Optional exports:
   buffer. Without this export, reliable messages go to `game_on_packet`.
 - `game_player_name(index: i32, len: i32)`: called after `game_init` for each player, with the
   UTF-8 username in the net buffer.
+- `game_load_save(len: i32)`: called when loading a cloud save; bytes are written to
+  `save_buffer_ptr()` (up to `save_buffer_size()`), or the net buffer if omitted.
 
 Messages sent before the reliable channel opens are queued, but a message that arrives before
 the receiver has loaded the game is lost: turn-based games should handshake (see

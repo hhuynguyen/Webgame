@@ -9,6 +9,49 @@ export interface PublicUser {
   id: number;
   username: string;
   createdAt: string;
+  isAdmin: boolean;
+}
+
+export interface AdminUserEntry {
+  id: number;
+  username: string;
+  createdAt: string;
+  isAdmin: boolean;
+  saveCount: number;
+}
+
+export interface AdminUsersResponse {
+  users: AdminUserEntry[];
+}
+
+export interface ResetCodeResponse {
+  code: string;
+  username: string;
+  expiresAt: number;
+}
+
+export interface GameSaveMeta {
+  id: number;
+  gameId: string;
+  userId: number;
+  username: string;
+  slot: string;
+  shared: boolean;
+  sizeBytes: number;
+  updatedAt: number;
+}
+
+export interface GameSavesResponse {
+  saves: GameSaveMeta[];
+}
+
+export interface GameSaveDataResponse {
+  id: number;
+  gameId: string;
+  slot: string;
+  shared: boolean;
+  data: string;
+  updatedAt: number;
 }
 
 export interface AuthResponse {
@@ -142,6 +185,7 @@ export type ClientMessage =
   | { type: 'leave_room' }
   | { type: 'signal'; to: string; payload: SignalPayload }
   | { type: 'start_game' }
+  | { type: 'rematch_request' }
   | { type: 'chat_send'; channel: ChatChannel; text: string }
   | { type: 'dm_send'; toUserId: number; text: string }
   | { type: 'dm_history'; userId: number }
@@ -155,8 +199,10 @@ export type ServerMessage =
   | { type: 'rooms'; rooms: RoomSummary[] }
   | { type: 'room_state'; room: RoomState }
   | { type: 'room_left' }
+  | { type: 'peer_left'; peerId: string; username: string }
   | { type: 'signal'; from: string; payload: SignalPayload }
-  | { type: 'game_start'; players: PeerInfo[] }
+  | { type: 'game_start'; players: PeerInfo[]; seed?: number }
+  | { type: 'rematch_invite'; fromPeerId: string; fromUsername: string; readyPeerIds: string[]; total: number }
   | { type: 'error'; message: string }
   | { type: 'notice'; message: string }
   | { type: 'online_users'; users: OnlineUser[] }

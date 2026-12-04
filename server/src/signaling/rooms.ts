@@ -35,6 +35,7 @@ interface Room {
   started: boolean;
   /** Join order; drives who initiates WebRTC offers. */
   members: Client[];
+  rematchReady: Set<string>;
 }
 
 export interface SignalingOptions {
@@ -82,6 +83,7 @@ function parseClientMessage(raw: RawData): ClientMessage | null {
     case 'list_rooms':
     case 'leave_room':
     case 'start_game':
+    case 'rematch_request':
       return { type: data.type };
     case 'create_room':
       return typeof data.gameId === 'string' && typeof data.name === 'string'
@@ -190,6 +192,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
     if (!room) return;
 
     room.members = room.members.filter((m) => m !== client);
+    room.rematchReady.delete(client.peerId);
     send(client, { type: 'room_left' });
     social.onRoomChanged(client);
 
@@ -197,7 +200,27 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
       rooms.delete(room.id);
     } else {
       if (room.hostPeerId === client.peerId) room.hostPeerId = room.members[0].peerId;
+      broadcastRoom(room, { type: 'peer_left', peerId: client.peerId, username: client.username ?? '' });
       broadcastRoom(room, { type: 'room_state', room: toRoomState(room) });
+      if (room.started && room.rematchReady.size > 0) {
+        if (room.rematchReady.size >= room.members.length) {
+          room.rematchReady.clear();
+          const state = toRoomState(room);
+          broadcastRoom(room, {
+            type: 'game_start',
+            players: state.members,
+            seed: crypto.randomInt(1, 0x7fffffff),
+          });
+        } else {
+          broadcastRoom(room, {
+            type: 'rematch_invite',
+            fromPeerId: client.peerId,
+            fromUsername: client.username ?? '',
+            readyPeerIds: [...room.rematchReady],
+            total: room.members.length,
+          });
+        }
+      }
     }
     broadcastLobby();
   }
@@ -260,6 +283,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
           hostPeerId: client.peerId,
           started: false,
           members: [],
+          rematchReady: new Set(),
         };
         rooms.set(room.id, room);
         joinRoom(client, room);
@@ -295,11 +319,36 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
         }
         if (room.started) return;
         room.started = true;
+        room.rematchReady.clear();
         const state = toRoomState(room);
         broadcastRoom(room, { type: 'room_state', room: state });
         broadcastRoom(room, { type: 'game_start', players: state.members });
         broadcastLobby();
         for (const member of room.members) social.onRoomChanged(member);
+        return;
+      }
+
+      case 'rematch_request': {
+        const room = client.roomId ? rooms.get(client.roomId) : undefined;
+        if (!room || !room.started) return;
+        room.rematchReady.add(client.peerId);
+        if (room.rematchReady.size >= room.members.length) {
+          room.rematchReady.clear();
+          const state = toRoomState(room);
+          broadcastRoom(room, {
+            type: 'game_start',
+            players: state.members,
+            seed: crypto.randomInt(1, 0x7fffffff),
+          });
+        } else {
+          broadcastRoom(room, {
+            type: 'rematch_invite',
+            fromPeerId: client.peerId,
+            fromUsername: client.username ?? '',
+            readyPeerIds: [...room.rematchReady],
+            total: room.members.length,
+          });
+        }
         return;
       }
 

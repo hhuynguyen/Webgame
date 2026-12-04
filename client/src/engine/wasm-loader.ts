@@ -39,6 +39,7 @@ import { isRecord } from '../lib/guards';
 export const ABI_VERSION = 1;
 const MAX_PACKET_BYTES = 1200; // stay below typical SCTP/MTU limits
 const MAX_MESSAGE_BYTES = 16 * 1024;
+const MAX_SAVE_BYTES = 256 * 1024;
 const MAX_NAME_BYTES = 48;
 const MAX_ASSETS = 64;
 
@@ -63,6 +64,8 @@ export interface GameHost {
   playSound?: (id: number, param: number) => void;
   /** Reliable, ordered message to one player index, or to everyone when `toIndex` is -1. */
   sendReliable?: (toIndex: number, bytes: Uint8Array<ArrayBuffer>) => void;
+  /** Persists a game save snapshot to the server. */
+  onSave?: (bytes: Uint8Array<ArrayBuffer>) => void;
 }
 
 const FONT_FAMILY = [
@@ -81,6 +84,7 @@ export interface GameInstance {
   setPointer(x: number, y: number, buttons: number): void;
   deliverPacket(fromIndex: number, bytes: Uint8Array): void;
   deliverMessage(fromIndex: number, bytes: Uint8Array): void;
+  loadSave(bytes: Uint8Array): void;
 }
 
 type WasmFn = (...args: number[]) => unknown;
@@ -141,6 +145,9 @@ interface GameExports {
   game_pointer: WasmFn | null;
   game_on_message: WasmFn | null;
   game_player_name: WasmFn | null;
+  game_load_save: WasmFn | null;
+  save_buffer_ptr: WasmFn | null;
+  save_buffer_size: WasmFn | null;
 }
 
 function readExports(exports: WebAssembly.Exports): GameExports {
@@ -167,6 +174,9 @@ function readExports(exports: WebAssembly.Exports): GameExports {
     game_pointer: optional('game_pointer'),
     game_on_message: optional('game_on_message'),
     game_player_name: optional('game_player_name'),
+    game_load_save: optional('game_load_save'),
+    save_buffer_ptr: optional('save_buffer_ptr'),
+    save_buffer_size: optional('save_buffer_size'),
   };
 }
 
@@ -373,6 +383,10 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
       if (len <= 0 || len > MAX_PACKET_BYTES) return;
       host.send(bytes(ptr, len).slice());
     },
+    save_state(ptr: number, len: number): void {
+      if (len <= 0 || len > MAX_SAVE_BYTES) return;
+      host.onSave?.(bytes(ptr, len).slice());
+    },
     log(ptr: number, len: number): void {
       console.log(`[game:${manifest.id}]`, readString(ptr, len));
     },
@@ -425,6 +439,14 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
     deliverMessage(fromIndex, message) {
       if (!writeNetBuffer(message)) return;
       (game.game_on_message ?? game.game_on_packet)(fromIndex, message.length);
+    },
+    loadSave(saveBytes) {
+      if (!game.game_load_save) return;
+      const ptr = Number(game.save_buffer_ptr ? game.save_buffer_ptr() : game.net_buffer_ptr());
+      const cap = Number(game.save_buffer_size ? game.save_buffer_size() : game.net_buffer_size());
+      if (saveBytes.length === 0 || saveBytes.length > cap) return;
+      bytes(ptr, saveBytes.length).set(saveBytes);
+      game.game_load_save(saveBytes.length);
     },
   };
 }

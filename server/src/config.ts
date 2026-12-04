@@ -69,3 +69,10 @@ function loadIceServers(): IceServerConfig[] {
 }
 
 export const ICE_SERVERS = loadIceServers();
+
+export const ADMIN_USERS = new Set(
+  (process.env.ADMIN_USERS ?? '')
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean),
+);

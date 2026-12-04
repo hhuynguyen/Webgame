@@ -14,6 +14,7 @@ interface AuthState {
   error: string | null;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string) => Promise<void>;
+  resetPassword: (username: string, code: string, newPassword: string) => Promise<void>;
   restore: () => Promise<void>;
   logout: () => void;
   clearError: () => void;
@@ -58,6 +59,8 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 
     login: (username, password) => authenticate(() => api.login(username, password)),
     register: (username, password) => authenticate(() => api.register(username, password)),
+    resetPassword: (username, code, newPassword) =>
+      authenticate(() => api.resetPassword(username, code, newPassword)),
 
     restore: async () => {
       if (!get().token) {

@@ -11,6 +11,7 @@ import { decodeRelayFrame, encodeRelayFrame, RELAY_KIND_GAME } from '../api/rela
 import { SignalingClient } from '../api/signaling';
 import { PeerMesh, type PeerStatus } from '../engine/webrtc-peer';
 import { isSocialMessage, setSocialSender, useSocialStore } from './socialStore';
+import { useToastStore } from './toastStore';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'online';
 
@@ -18,6 +19,7 @@ export interface GameSession {
   /** Fixed player order for the match; index = player index passed to Wasm. */
   players: PeerInfo[];
   seed: number;
+  matchId: number;
 }
 
 interface RoomStoreState {
@@ -26,6 +28,9 @@ interface RoomStoreState {
   rooms: RoomSummary[];
   room: RoomState | null;
   peers: Record<string, PeerStatus>;
+  disconnectedPeers: Record<string, string>;
+  rematchReady: string[];
+  rematchInviter: string | null;
   game: GameSession | null;
   error: string | null;
 
@@ -38,6 +43,7 @@ interface RoomStoreState {
   joinRoom: (roomId: string) => void;
   leaveRoom: () => void;
   startGame: () => void;
+  requestRematch: () => void;
   clearError: () => void;
 }
 
@@ -47,6 +53,7 @@ let mesh: PeerMesh | null = null;
 let iceServers: IceServerConfig[] = [];
 // Set by practice(): the next room we host alone starts immediately.
 let pendingPractice = false;
+let nextMatchId = 1;
 
 export function getPeerMesh(): PeerMesh | null {
   return mesh;
@@ -110,7 +117,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
         return;
 
       case 'room_state': {
-        const { selfPeerId, peers } = get();
+        const { selfPeerId, peers, disconnectedPeers, game } = get();
         if (!selfPeerId) return;
         const memberIds = message.room.members.map((m) => m.peerId);
         ensureMesh(selfPeerId).sync(memberIds);
@@ -118,6 +125,11 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
         for (const id of memberIds) {
           const status = peers[id];
           if (id !== selfPeerId && status) nextPeers[id] = status;
+        }
+        if (game) {
+          for (const id of Object.keys(disconnectedPeers)) {
+            if (!nextPeers[id]) nextPeers[id] = 'closed';
+          }
         }
         set({ room: message.room, peers: nextPeers });
         const { room } = message;
@@ -128,10 +140,22 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
         return;
       }
 
+      case 'peer_left': {
+        const label = message.username || 'Một người chơi';
+        useToastStore.getState().push(`${label} đã rời phòng`);
+        if (get().game !== null) {
+          set((s) => ({
+            disconnectedPeers: { ...s.disconnectedPeers, [message.peerId]: label },
+            peers: { ...s.peers, [message.peerId]: 'closed' },
+          }));
+        }
+        return;
+      }
+
       case 'room_left':
         teardownMesh();
         useSocialStore.getState().clearRoomChat();
-        set({ room: null, peers: {}, game: null });
+        set({ room: null, peers: {}, disconnectedPeers: {}, rematchReady: [], rematchInviter: null, game: null });
         return;
 
       case 'signal':
@@ -140,7 +164,33 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
 
       case 'game_start': {
         const room = get().room;
-        set({ game: { players: message.players, seed: seedFromRoomId(room?.id ?? '') } });
+        set({
+          disconnectedPeers: {},
+          rematchReady: [],
+          rematchInviter: null,
+          game: {
+            players: message.players,
+            seed: message.seed ?? seedFromRoomId(room?.id ?? ''),
+            matchId: nextMatchId++,
+          },
+        });
+        return;
+      }
+
+      case 'rematch_invite': {
+        const { selfPeerId, room, rematchInviter } = get();
+        const isMember = room?.members.some((m) => m.peerId === message.fromPeerId) ?? false;
+        const nextInviter =
+          isMember && message.fromPeerId !== selfPeerId ? message.fromUsername : rematchInviter;
+        set({
+          rematchReady: message.readyPeerIds,
+          rematchInviter: nextInviter,
+        });
+        if (isMember && message.fromPeerId !== selfPeerId && message.fromUsername) {
+          useToastStore
+            .getState()
+            .push(`${message.fromUsername} mời chơi lại (${message.readyPeerIds.length}/${message.total})`);
+        }
         return;
       }
 
@@ -157,6 +207,9 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
     rooms: [],
     room: null,
     peers: {},
+    disconnectedPeers: {},
+    rematchReady: [],
+    rematchInviter: null,
     game: null,
     error: null,
 
@@ -174,6 +227,9 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
             selfPeerId: null,
             room: null,
             peers: {},
+            disconnectedPeers: {},
+            rematchReady: [],
+            rematchInviter: null,
             game: null,
             error: code === 4001 ? 'Session expired, please log in again' : null,
           });
@@ -189,7 +245,17 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
       client?.close();
       teardownMesh();
       useSocialStore.getState().reset();
-      set({ connection: 'disconnected', selfPeerId: null, rooms: [], room: null, peers: {}, game: null });
+      set({
+        connection: 'disconnected',
+        selfPeerId: null,
+        rooms: [],
+        room: null,
+        peers: {},
+        disconnectedPeers: {},
+        rematchReady: [],
+        rematchInviter: null,
+        game: null,
+      });
     },
 
     refreshRooms: () => send({ type: 'list_rooms' }),
@@ -201,6 +267,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
     joinRoom: (roomId) => send({ type: 'join_room', roomId }),
     leaveRoom: () => send({ type: 'leave_room' }),
     startGame: () => send({ type: 'start_game' }),
+    requestRematch: () => send({ type: 'rematch_request' }),
     clearError: () => set({ error: null }),
   };
 });

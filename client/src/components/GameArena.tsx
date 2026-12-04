@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, LogOut, Maximize, MessageCircle, Minimize, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Loader2, LogOut, Maximize, MessageCircle, Minimize, RotateCcw, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../api/client';
 import type { PeerInfo } from '../api/protocol';
 import { SoundBoard } from '../engine/audio';
 import { InputManager } from '../engine/input-manager';
@@ -12,6 +13,7 @@ import { rttTone, TONE_DOT, TONE_TEXT, useRtt } from '../lib/net';
 import { useCatalogStore } from '../stores/catalogStore';
 import { getPeerMesh, useRoomStore } from '../stores/roomStore';
 import { socialBadge, useSocialStore } from '../stores/socialStore';
+import { useToastStore } from '../stores/toastStore';
 
 const STROKE = 1.75;
 const MAX_FRAME_MS = 100; // clamp dt after tab switches
@@ -80,17 +82,25 @@ interface Signal {
   rtt: number | null;
 }
 
-function summarize(statuses: PeerStatus[], rtts: (number | null)[]): Signal {
+function summarize(statuses: PeerStatus[], rtts: (number | null)[], disconnectedCount: number): Signal {
   if (statuses.length === 0) return { lost: false, label: 'Solo', tone: 'good', rtt: null };
   // 'connecting' is normal right after start (host may start before every link opens);
   // only a dropped link counts as lost.
-  const lost = statuses.includes('closed');
+  const lost = disconnectedCount > 0 || statuses.includes('closed');
   const connecting = statuses.includes('connecting');
   const known = rtts.filter((r): r is number => r !== null);
   const worst = known.length > 0 ? Math.max(...known) : null;
   const relay = statuses.includes('relay');
   const tone = lost ? 'bad' : connecting || (relay && worst === null) ? 'mid' : rttTone(worst, 'open');
-  const label = lost ? 'Reconnecting' : connecting ? 'Connecting' : relay ? 'Relay' : 'P2P Direct';
+  const label = disconnectedCount > 0
+    ? 'Disconnected'
+    : lost
+      ? 'Reconnecting'
+      : connecting
+        ? 'Connecting'
+        : relay
+          ? 'Relay'
+          : 'P2P Direct';
   return { lost, label, tone, rtt: worst };
 }
 
@@ -143,13 +153,23 @@ function TelemetryPill({ signal, fps }: { signal: Signal; fps: number }) {
   );
 }
 
-function DisconnectModal({ onLeave }: { onLeave: () => void }) {
+function DisconnectModal({
+  disconnectedNames,
+  onLeave,
+  onStay,
+}: {
+  disconnectedNames: string[];
+  onLeave: () => void;
+  onStay: () => void;
+}) {
   const [left, setLeft] = useState(RECONNECT_SECONDS);
+  const hasLeftRoom = disconnectedNames.length > 0;
   useEffect(() => {
+    if (hasLeftRoom) return;
     const timer = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(timer);
-  }, []);
-  const expired = left === 0;
+  }, [hasLeftRoom]);
+  const expired = hasLeftRoom || left === 0;
   const progress = left / RECONNECT_SECONDS;
 
   return (
@@ -179,7 +199,7 @@ function DisconnectModal({ onLeave }: { onLeave: () => void }) {
               strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray={2 * Math.PI * 34}
-              strokeDashoffset={2 * Math.PI * 34 * (1 - progress)}
+              strokeDashoffset={2 * Math.PI * 34 * (1 - (hasLeftRoom ? 0 : progress))}
               className="transition-[stroke-dashoffset] duration-1000 ease-linear"
             />
           </svg>
@@ -188,16 +208,30 @@ function DisconnectModal({ onLeave }: { onLeave: () => void }) {
           </span>
         </div>
         <h2 id="dc-title" className="mt-4 text-lg font-bold text-white">
-          {expired ? 'Không thể kết nối lại' : 'Mất tín hiệu đối thủ'}
+          {hasLeftRoom
+            ? 'Người chơi đã ngắt kết nối'
+            : expired
+              ? 'Không thể kết nối lại'
+              : 'Mất tín hiệu đối thủ'}
         </h2>
         <p className="mt-1 text-sm text-white/70">
-          {expired ? 'Đối thủ có thể đã rời đi. Bạn có thể chờ thêm hoặc thoát phòng.' : 'Đang kết nối lại tự động…'}
+          {hasLeftRoom
+            ? `${disconnectedNames.join(', ')} đã rời phòng (Disconnected). Bạn có thể ở lại hoặc thoát phòng.`
+            : expired
+              ? 'Đối thủ có thể đã rời đi. Bạn có thể chờ thêm hoặc thoát phòng.'
+              : 'Đang kết nối lại tự động…'}
         </p>
         <div className="mt-5 flex justify-center gap-2">
-          {expired && (
-            <button type="button" onClick={() => setLeft(RECONNECT_SECONDS)} className="btn-ghost border-white/20 text-white hover:bg-white/10">
-              Chờ thêm
+          {hasLeftRoom ? (
+            <button type="button" onClick={onStay} className="btn-ghost border-white/20 text-white hover:bg-white/10">
+              Ở lại
             </button>
+          ) : (
+            expired && (
+              <button type="button" onClick={() => setLeft(RECONNECT_SECONDS)} className="btn-ghost border-white/20 text-white hover:bg-white/10">
+                Chờ thêm
+              </button>
+            )
           )}
           <button type="button" onClick={onLeave} className="btn-ghost border-white/20 text-white hover:bg-white/10">
             <LogOut aria-hidden="true" className="h-4 w-4" strokeWidth={STROKE} /> Thoát phòng
@@ -211,6 +245,7 @@ function DisconnectModal({ onLeave }: { onLeave: () => void }) {
 // ---------- Stage ----------
 
 interface StageProps {
+  gameId: string;
   manifestUrl: string;
   players: PeerInfo[];
   selfPeerId: string;
@@ -223,7 +258,13 @@ interface StageProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
 }
 
-function Stage({ manifestUrl, players, selfPeerId, seed, aspect, onAspect, onFps, soundRef, onMutedChange, canvasRef }: StageProps) {
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function Stage({ gameId, manifestUrl, players, selfPeerId, seed, aspect, onAspect, onFps, soundRef, onMutedChange, canvasRef }: StageProps) {
   const [state, setState] = useState<'loading' | 'running' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
 
@@ -268,6 +309,12 @@ function Stage({ manifestUrl, players, selfPeerId, seed, aspect, onAspect, onFps
         }
         const peer = players[toIndex];
         if (peer && peer.peerId !== selfPeerId) mesh?.sendReliable(peer.peerId, bytes);
+      },
+      onSave: (bytes) => {
+        void api
+          .putSave(gameId, 'autosave', toBase64(bytes), true)
+          .then(() => useToastStore.getState().push('Đã lưu tiến độ lên server'))
+          .catch(() => useToastStore.getState().push('Lưu game thất bại'));
       },
     })
       .then((game) => {
@@ -336,7 +383,7 @@ function Stage({ manifestUrl, players, selfPeerId, seed, aspect, onAspect, onFps
       sound.dispose();
       soundRef.current = null;
     };
-  }, [manifestUrl, players, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onMutedChange]);
+  }, [gameId, manifestUrl, players, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onMutedChange]);
 
   const pad = `${STAGE_PAD_REM * 2}rem`;
   return (
@@ -369,7 +416,11 @@ export function GameArena() {
   const selfPeerId = useRoomStore((s) => s.selfPeerId);
   const game = useRoomStore((s) => s.game);
   const peers = useRoomStore((s) => s.peers);
+  const disconnectedPeers = useRoomStore((s) => s.disconnectedPeers);
+  const rematchReady = useRoomStore((s) => s.rematchReady);
+  const rematchInviter = useRoomStore((s) => s.rematchInviter);
   const leaveRoom = useRoomStore((s) => s.leaveRoom);
+  const requestRematch = useRoomStore((s) => s.requestRematch);
   const games = useCatalogStore((s) => s.games);
   const panelOpen = useSocialStore((s) => s.panelOpen);
   const togglePanel = useSocialStore((s) => s.togglePanel);
@@ -386,15 +437,19 @@ export function GameArena() {
   const [aspect, setAspect] = useState(16 / 9);
   const [fps, setFps] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [dismissedDisconnectKey, setDismissedDisconnectKey] = useState('');
 
   const otherIds = useMemo(
     () => (game && selfPeerId ? game.players.map((p) => p.peerId).filter((id) => id !== selfPeerId) : []),
     [game, selfPeerId],
   );
+  const disconnectedNames = useMemo(() => Object.values(disconnectedPeers), [disconnectedPeers]);
+  const disconnectedKey = disconnectedNames.join('|');
   const rtt = useRtt(otherIds);
   const signal = summarize(
     otherIds.map((id) => peers[id] ?? 'connecting'),
     otherIds.map((id) => rtt[id] ?? null),
+    disconnectedNames.length,
   );
 
   const focusCanvas = () => canvasRef.current?.focus();
@@ -408,7 +463,18 @@ export function GameArena() {
 
   if (!room || !selfPeerId || !game || !info) return null;
 
-  const hud = `transition-opacity duration-500 ${active || signal.lost ? 'opacity-100' : 'opacity-0 focus-within:opacity-100 hover:opacity-100'}`;
+  const totalMembers = room.members.length;
+  const iRequestedRematch = rematchReady.includes(selfPeerId);
+  const rematchLabel = iRequestedRematch
+    ? `Chờ chơi lại (${rematchReady.length}/${totalMembers})`
+    : rematchReady.length > 0
+      ? `Chấp nhận (${rematchReady.length}/${totalMembers})`
+      : totalMembers > 1
+        ? 'Mời chơi lại'
+        : 'Chơi lại';
+  const showDisconnectModal =
+    signal.lost && (disconnectedNames.length === 0 || dismissedDisconnectKey !== disconnectedKey);
+  const hud = `transition-opacity duration-500 ${active || signal.lost || rematchReady.length > 0 ? 'opacity-100' : 'opacity-0 focus-within:opacity-100 hover:opacity-100'}`;
 
   return (
     <div
@@ -422,6 +488,8 @@ export function GameArena() {
       />
 
       <Stage
+        key={game.matchId}
+        gameId={info.id}
         manifestUrl={info.manifestUrl}
         players={game.players}
         selfPeerId={selfPeerId}
@@ -434,8 +502,8 @@ export function GameArena() {
         canvasRef={canvasRef}
       />
 
-      {/* Top-left: leave + title */}
-      <div className={`absolute top-4 left-4 flex items-center gap-2 ${hud}`}>
+      {/* Top-left: leave + title + rematch */}
+      <div className={`absolute top-4 left-4 flex flex-wrap items-center gap-2 ${hud}`}>
         <button
           type="button"
           onClick={leaveRoom}
@@ -448,10 +516,59 @@ export function GameArena() {
         <span className="rounded-full border border-white/10 bg-black/50 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur-xl">
           {info.name}
         </span>
+        <button
+          type="button"
+          onClick={() => {
+            requestRematch();
+            focusCanvas();
+          }}
+          disabled={iRequestedRematch}
+          className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold backdrop-blur-xl transition ${
+            rematchReady.length > 0 && !iRequestedRematch
+              ? 'border-primary bg-primary-solid text-white shadow-glow'
+              : 'border-white/10 bg-black/50 text-white/90 hover:bg-white/10 disabled:opacity-70'
+          }`}
+          title="Mời mọi người chơi lại ván mới"
+        >
+          <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={STROKE} />
+          {rematchLabel}
+        </button>
       </div>
 
-      {/* Top-right: telemetry */}
-      <div className={`absolute top-4 right-4 ${hud}`}>
+      {/* Top-center: incoming rematch invite banner */}
+      <AnimatePresence>
+        {rematchInviter && !iRequestedRematch && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="absolute top-16 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-primary/50 bg-zinc-900/90 py-1.5 pr-2 pl-4 text-xs text-white shadow-glow backdrop-blur-xl"
+          >
+            <span>
+              <strong>{rematchInviter}</strong> mời chơi lại ({rematchReady.length}/{totalMembers})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                requestRematch();
+                focusCanvas();
+              }}
+              className="rounded-full bg-primary-solid px-3 py-1 font-semibold text-white transition hover:brightness-110"
+            >
+              Chơi lại
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Top-right: disconnect pill + telemetry */}
+      <div className={`absolute top-4 right-4 flex items-center gap-2 ${hud}`}>
+        {disconnectedNames.length > 0 && (
+          <span className="hidden items-center gap-1.5 rounded-full border border-net-bad/40 bg-net-bad/20 px-3 py-1.5 text-xs font-semibold text-red-200 backdrop-blur-xl sm:inline-flex">
+            <WifiOff aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={STROKE} />
+            {disconnectedNames.join(', ')} đã rời phòng
+          </span>
+        )}
         <TelemetryPill signal={signal} fps={fps} />
       </div>
 
@@ -504,7 +621,19 @@ export function GameArena() {
         </div>
       </div>
 
-      <AnimatePresence>{signal.lost && <DisconnectModal key="dc" onLeave={leaveRoom} />}</AnimatePresence>
+      <AnimatePresence>
+        {showDisconnectModal && (
+          <DisconnectModal
+            key={disconnectedKey || 'dc'}
+            disconnectedNames={disconnectedNames}
+            onLeave={leaveRoom}
+            onStay={() => {
+              setDismissedDisconnectKey(disconnectedKey);
+              focusCanvas();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
