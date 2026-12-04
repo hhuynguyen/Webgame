@@ -64,6 +64,17 @@ const MODAL_TRADE_OFFER: i32 = 2;
 const MODAL_YOP: i32 = 3;
 const MODAL_MONOPOLY: i32 = 4;
 
+const ACTION_X: f32 = 1004;
+const ACTION_W: f32 = 254;
+const ACTION_ROAD_Y: f32 = 196;
+const ACTION_SETTLEMENT_Y: f32 = 238;
+const ACTION_CITY_Y: f32 = 280;
+const ACTION_DEV_Y: f32 = 322;
+const ACTION_TRADE_Y: f32 = 366;
+const ACTION_END_Y: f32 = 412;
+const ACTION_TRADE_SECOND_X: f32 = 1136;
+const ACTION_TRADE_W: f32 = 122;
+
 const SEAT_COLORS: StaticArray<i32> = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0xa855f7, 0x06b6d4];
 const RES_NAMES: StaticArray<string> = ["Gỗ", "Gạch", "Cừu", "Lúa", "Đá"];
 const RES_COLORS: StaticArray<i32> = [0x22c55e, 0xf97316, 0xa3e635, 0xfacc15, 0x94a3b8];
@@ -183,7 +194,7 @@ function targetAnchorX(seat: i32, r: i32): f32 {
 }
 
 function targetAnchorY(seat: i32): f32 {
-  return seat == localSeat ? 648 : (playerCardY(seat) + playerCardH() * 0.5);
+  return seat == localSeat ? 656 : (playerCardY(seat) + playerCardH() * 0.5);
 }
 
 // ---------- State Sync ----------
@@ -673,48 +684,48 @@ function handleClick(): void {
 
   // Right sidebar: Build & Action Panel
   if (phase == PH_MAIN && turn == localSeat) {
-    if (hitRect(1004, 168, 254, 42)) {
+    if (hitRect(ACTION_X, ACTION_ROAD_Y, ACTION_W, 36)) {
       if (canAffordRoad()) {
         buildMode = buildMode == MODE_ROAD ? MODE_NONE : MODE_ROAD;
         playSound(SND_MOVE, 0);
       } else playSound(SND_BUZZER, 0);
       return;
     }
-    if (hitRect(1004, 216, 254, 42)) {
+    if (hitRect(ACTION_X, ACTION_SETTLEMENT_Y, ACTION_W, 36)) {
       if (canAffordSettlement()) {
         buildMode = buildMode == MODE_SETTLEMENT ? MODE_NONE : MODE_SETTLEMENT;
         playSound(SND_MOVE, 0);
       } else playSound(SND_BUZZER, 0);
       return;
     }
-    if (hitRect(1004, 264, 254, 42)) {
+    if (hitRect(ACTION_X, ACTION_CITY_Y, ACTION_W, 36)) {
       if (canAffordCity()) {
         buildMode = buildMode == MODE_CITY ? MODE_NONE : MODE_CITY;
         playSound(SND_MOVE, 0);
       } else playSound(SND_BUZZER, 0);
       return;
     }
-    if (hitRect(1004, 312, 254, 42)) {
+    if (hitRect(ACTION_X, ACTION_DEV_Y, ACTION_W, 36)) {
       if (canAffordDev()) {
         buildMode = MODE_NONE;
         sendSimple(MSG_BUY_DEV);
       } else playSound(SND_BUZZER, 0);
       return;
     }
-    if (hitRect(1004, 364, 122, 40)) {
+    if (hitRect(ACTION_X, ACTION_TRADE_Y, ACTION_TRADE_W, 36)) {
       buildMode = MODE_NONE;
       modal = MODAL_MARITIME;
       playSound(SND_MOVE, 0);
       return;
     }
-    if (hitRect(1136, 364, 122, 40)) {
+    if (hitRect(ACTION_TRADE_SECOND_X, ACTION_TRADE_Y, ACTION_TRADE_W, 36)) {
       buildMode = MODE_NONE;
       for (let r = 0; r < NUM_RES; r++) { OFFER_GIVE[r] = 0; OFFER_WANT[r] = 0; }
       modal = MODAL_TRADE_OFFER;
       playSound(SND_MOVE, 0);
       return;
     }
-    if (hitRect(1004, 412, 254, 40)) {
+    if (hitRect(ACTION_X, ACTION_END_Y, ACTION_W, 36)) {
       buildMode = MODE_NONE;
       sendSimple(MSG_END_TURN);
       playSound(SND_TICK, 0);
@@ -1160,34 +1171,37 @@ function drawPlayerSidebar(): void {
 function drawBottomResourceDock(): void {
   fillRound(242, 596, 740, 114, 12, 0x0f172a);
   strokeRound(242, 596, 740, 114, 12, 1.5, 0x1e3a5f);
+  setFont(FONT_BOLD);
+  setTextAlign(ALIGN_LEFT);
+  text("Tài nguyên của bạn", 258, 612, 11, 0x94a3b8);
 
   for (let r = 0; r < NUM_RES; r++) {
     const x = resCardX(r);
     const bounce = RES_DOCK_BOUNCE[r];
-    const y: f32 = 604 - bounce * 10.0;
-    fillRound(x, y, 138, 98, 10, bounce > 0.1 ? 0x1e3a5f : 0x1e293b);
-    strokeRound(x, y, 138, 98, 10, bounce > 0.1 ? 2.2 : 1.3, bounce > 0.1 ? 0xfacc15 : RES_COLORS[r]);
+    const y: f32 = 620 - bounce * 10.0;
+    fillRound(x, y, 138, 82, 9, bounce > 0.1 ? 0x1e3a5f : 0x172338);
+    strokeRound(x, y, 138, 82, 9, bounce > 0.1 ? 2.0 : 1.0, bounce > 0.1 ? 0xfacc15 : RES_COLORS[r]);
 
-    drawImage(IMG_RES_BASE + r, x + 12, y + 14, 44, 44);
+    drawImage(IMG_RES_BASE + r, x + 10, y + 7, 36, 36);
     setFont(FONT_BOLD);
     setTextAlign(ALIGN_CENTER);
     tReset();
     tNum(MY_RES[r]);
-    tDraw(x + 96, y + 46, 26, 0xf8fafc);
+    tDraw(x + 105, y + 34, 24, 0xf8fafc);
 
     setFont(FONT_SANS);
     setTextAlign(ALIGN_LEFT);
-    text(RES_NAMES[r], x + 14, y + 82, 13, 0xcbd5e1);
+    text(RES_NAMES[r], x + 12, y + 68, 12, 0xcbd5e1);
 
     // Harbor ratio badge
     const ratio = tradeRatioFor(localSeat, r, V_BLD, V_OWN);
-    fillRound(x + 84, y + 66, 42, 22, 7, ratio == 2 ? 0x78350f : (ratio == 3 ? 0x0c4a6e : 0x0f172a));
+    fillRound(x + 92, y + 50, 36, 18, 6, ratio == 2 ? 0x78350f : (ratio == 3 ? 0x0c4a6e : 0x0f172a));
     setFont(FONT_BOLD);
     setTextAlign(ALIGN_CENTER);
     tReset();
     tNum(ratio);
     tStr(":1");
-    tDraw(x + 105, y + 81, 11, ratio == 2 ? 0xfef08a : (ratio == 3 ? 0x7dd3fc : 0x94a3b8));
+    tDraw(x + 110, y + 63, 10, ratio == 2 ? 0xfef08a : (ratio == 3 ? 0x7dd3fc : 0x94a3b8));
   }
 }
 
@@ -1233,41 +1247,48 @@ function drawRightSidebar(): void {
   tDraw(1237, 126, 11, 0xe0e7ff);
 
   // 2. Build & Action Panel
-  fillRound(994, 162, 274, 298, 12, 0x0f172a);
-  strokeRound(994, 162, 274, 298, 12, 1.4, 0x1e3a5f);
   const myMain = phase == PH_MAIN && turn == localSeat;
+  fillRound(994, 162, 274, 298, 12, 0x0f172a);
+  strokeRound(994, 162, 274, 298, 12, 1.4, myMain ? 0x0f766e : 0x1e3a5f);
+  setFont(FONT_BOLD);
+  setTextAlign(ALIGN_LEFT);
+  text("Hành động", 1008, 183, 12, 0xe2e8f0);
+  setFont(FONT_SANS);
+  setTextAlign(ALIGN_RIGHT);
+  text(myMain ? "LƯỢT CỦA BẠN" : "CHỜ LƯỢT", 1254, 183, 10, myMain ? 0x5eead4 : 0x64748b);
+  fillRect(1008, 190, 246, 1, 0x243b53);
 
   drawButton(
-    1004, 168, 254, 42,
-    buildMode == MODE_ROAD ? "Đang chọn ô đặt Đường..." : "Đường (1 Gỗ + 1 Gạch)",
+    ACTION_X, ACTION_ROAD_Y, ACTION_W, 36,
+    buildMode == MODE_ROAD ? "Chọn ô để đặt đường..." : "Đường · Gỗ + Gạch",
     buildMode == MODE_ROAD ? 0x065f46 : 0x1e293b,
     buildMode == MODE_ROAD ? 0x34d399 : 0x475569,
     myMain && canAffordRoad(),
   );
   drawButton(
-    1004, 216, 254, 42,
-    buildMode == MODE_SETTLEMENT ? "Đang chọn nút đặt Làng..." : "Làng (Gỗ+Gạch+Cừu+Lúa)",
+    ACTION_X, ACTION_SETTLEMENT_Y, ACTION_W, 36,
+    buildMode == MODE_SETTLEMENT ? "Chọn nút để xây làng..." : "Làng · Gỗ + Gạch + Cừu + Lúa",
     buildMode == MODE_SETTLEMENT ? 0x0c4a6e : 0x1e293b,
     buildMode == MODE_SETTLEMENT ? 0x38bdf8 : 0x475569,
     myMain && canAffordSettlement(),
   );
   drawButton(
-    1004, 264, 254, 42,
-    buildMode == MODE_CITY ? "Chọn Làng để nâng Thành Phố..." : "Thành Phố (2 Lúa + 3 Đá)",
+    ACTION_X, ACTION_CITY_Y, ACTION_W, 36,
+    buildMode == MODE_CITY ? "Chọn làng để nâng cấp..." : "Thành phố · 2 Lúa + 3 Đá",
     buildMode == MODE_CITY ? 0x78350f : 0x1e293b,
     buildMode == MODE_CITY ? 0xfbbf24 : 0x475569,
     myMain && canAffordCity(),
   );
   drawButton(
-    1004, 312, 254, 42,
-    "Mua Thẻ PT (Cừu+Lúa+Đá)",
+    ACTION_X, ACTION_DEV_Y, ACTION_W, 36,
+    "Mua thẻ phát triển · Cừu + Lúa + Đá",
     0x312e81, 0x818cf8,
     myMain && canAffordDev(),
   );
 
-  drawButton(1004, 364, 122, 40, "Đổi Cảng", 0x164e63, 0x22d3ee, myMain);
-  drawButton(1136, 364, 122, 40, "Giao Dịch", 0x1e3a5f, 0x60a5fa, myMain);
-  drawButton(1004, 412, 254, 40, "Kết Thúc Lượt (Space)", 0x15803d, 0x4ade80, myMain);
+  drawButton(ACTION_X, ACTION_TRADE_Y, ACTION_TRADE_W, 36, "Đổi cảng", 0x164e63, 0x22d3ee, myMain);
+  drawButton(ACTION_TRADE_SECOND_X, ACTION_TRADE_Y, ACTION_TRADE_W, 36, "Giao dịch", 0x1e3a5f, 0x60a5fa, myMain);
+  drawButton(ACTION_X, ACTION_END_Y, ACTION_W, 36, "Kết thúc lượt · Space", 0x15803d, 0x4ade80, myMain);
 
   // 3. My Development Cards Panel
   fillRound(994, 468, 274, 242, 12, 0x0f172a);

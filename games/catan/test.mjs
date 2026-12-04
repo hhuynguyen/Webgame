@@ -653,6 +653,20 @@ function doFullSnakeSetup(m, players) {
   clickAt(500, 80); // [Đổi Bản Đồ Cân Bằng] button at x:414..600, y:64..96
   assert.equal(d.debug_hex_count(), 30);
 
+  // The refreshed action panel keeps its road button wired to a selectable build mode.
+  const actionMatch = new Match(2, 321);
+  doFullSnakeSetup(actionMatch, 2);
+  assert.equal(actionMatch.dealer.debug_roll(2, 3), 1);
+  assert.equal(actionMatch.dealer.debug_phase(), PH.MAIN);
+  actionMatch.setRes(0, [1, 1, 0, 0, 0]);
+  const actionPeer = actionMatch.peers[0];
+  const soundCount = actionPeer.sounds.length;
+  actionPeer.e.game_pointer(1131, 214, 1);
+  actionPeer.e.game_pointer(1131, 214, 0);
+  assert.ok(actionPeer.sounds.slice(soundCount).includes(0), 'road action button remains clickable');
+  actionPeer.e.game_render();
+  console.log('[pass] Refreshed action panel button click');
+
   // 6-Player Extended P2P Match
   const m6 = new Match(6, 1234);
   assert.equal(m6.dealer.debug_is_extended(), 1);
