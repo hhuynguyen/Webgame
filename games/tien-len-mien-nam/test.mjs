@@ -312,6 +312,20 @@ test('first game: the 3♠ holder leads and must play a set containing 3♠', ()
   }
 });
 
+test('turn clock auto-plays the lowest legal opening card when a player times out', () => {
+  const t = new Table(2);
+  t.skipShuffle();
+  t.rig(['3s 4c 9h', '5s 6d 7h 8s'], 0, card('3s'));
+  assert.equal(t.dealer.debug_timer(), 30);
+  t.peers[0].e.game_update(29000);
+  assert.equal(t.dealer.debug_timer(), 1);
+  t.peers[0].e.game_update(1000);
+  t.pump();
+  assert.equal(t.turn, 1, 'automatic move advances to the other player');
+  assert.equal(t.count(0), 2, 'automatic move removes the required opening card');
+  assert.equal(t.dealer.debug_table_len(), 1);
+});
+
 test('first game with 2 players: without 3♠ in play, the lowest card leads', () => {
   let undealt = 0;
   for (let seed = 1; seed <= 12; seed++) {

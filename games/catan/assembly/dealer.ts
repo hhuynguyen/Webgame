@@ -35,7 +35,7 @@ import {
   OFF_TURN, OFF_VERTEX_PACK, OFF_WINNER, PH_DISCARD, PH_GAME_OVER, PH_MAIN,
   PH_ROAD_BUILDING, PH_ROBBER_MOVE, PH_ROBBER_STEAL, PH_ROLL, PH_SETUP_ROAD,
   PH_SETUP_SETTLEMENT, RES_BRICK, RES_ORE, RES_SHEEP, RES_WHEAT, RES_WOOD,
-  STATE_LEN, WIN_VP,
+  OFF_TURN_TIMER, OFF_TURN_TIMER_TOTAL, STATE_LEN, TURN_TIMEOUT_MS, WIN_VP,
 } from "./shared";
 import { viewOnState } from "./view";
 
@@ -108,6 +108,10 @@ let evArg1: i32 = 0;
 
 let botTimer: f32 = 0;
 let broadcastPending: bool = false;
+let turnTimerMs: f32 = TURN_TIMEOUT_MS;
+let timerPhase: i32 = -1;
+let timerTurn: i32 = -1;
+let timerEventSeq: i32 = -1;
 
 function randBelow(n: i32): i32 {
   return <i32>((<u32>randU32()) % <u32>n);
@@ -255,6 +259,8 @@ function buildStateFor(seat: i32): void {
   store<u8>(OUT_BUF, soloBots ? 1 : 0, OFF_BOTS);
   store<u8>(OUT_BUF, isExtended ? 1 : 0, OFF_EXTENDED);
   store<u8>(OUT_BUF, <u8>turn, OFF_TURN);
+  store<u16>(OUT_BUF + OFF_TURN_TIMER, <u16>Mathf.ceil(turnTimerMs / 1000));
+  store<u16>(OUT_BUF + OFF_TURN_TIMER_TOTAL, <u16>(TURN_TIMEOUT_MS / 1000));
   store<u8>(OUT_BUF, <u8>setupStep, OFF_SETUP_STEP);
   store<u8>(OUT_BUF, <u8>lastSetupVertex, OFF_LAST_SETUP_V);
   store<u8>(OUT_BUF, <u8>die1, OFF_DIE1);
@@ -393,7 +399,11 @@ function startMatch(extended: bool): void {
   tradeActive = false;
   prodCount = 0;
   botTimer = 0.45;
+  turnTimerMs = TURN_TIMEOUT_MS;
+  timerPhase = phase;
+  timerTurn = turn;
   pushEvent(EV_MAP, 0, NO_OWNER, extended ? 1 : 0, 0);
+  timerEventSeq = evSeq;
 }
 
 export function dealerInit(players: i32, local: i32): void {
@@ -984,13 +994,13 @@ function botBuildDiscard(p: i32): void {
   tryDiscard(p, DISCARD_PICK[0], DISCARD_PICK[1], DISCARD_PICK[2], DISCARD_PICK[3], DISCARD_PICK[4]);
 }
 
-function stepBots(): void {
+function stepBots(force: bool = false): void {
   if (phase == PH_GAME_OVER) return;
 
   // Discard phase can apply to any seat (bots discard immediately before active player moves robber)
   if (phase == PH_DISCARD) {
     for (let q = 0; q < seatCount; q++) {
-      if (DISCARD_OWED[q] > 0 && isBotSeat(q)) {
+      if (DISCARD_OWED[q] > 0 && (force || isBotSeat(q))) {
         botBuildDiscard(q);
         return;
       }
@@ -1019,7 +1029,7 @@ function stepBots(): void {
     return;
   }
 
-  if (!isBotSeat(turn)) return;
+  if (!force && !isBotSeat(turn)) return;
   const p = turn;
 
   if (phase == PH_SETUP_SETTLEMENT) {
@@ -1140,7 +1150,25 @@ function stepBots(): void {
   }
 }
 
+function autoTimedOutTurn(): void {
+  if (phase == PH_DISCARD) {
+    for (let p = 0; p < seatCount; p++) {
+      if (DISCARD_OWED[p] > 0) {
+        botBuildDiscard(p);
+        return;
+      }
+    }
+    return;
+  }
+  if (phase == PH_MAIN) {
+    tryEndTurn(turn);
+    return;
+  }
+  stepBots(true);
+}
+
 export function dealerUpdate(dtMs: f32): void {
+  if (localSeat != 0) return;
   const dt = dtMs * 0.001;
   if (phase != PH_GAME_OVER) {
     let botShouldAct = false;
@@ -1161,6 +1189,42 @@ export function dealerUpdate(dtMs: f32): void {
         stepBots();
         botTimer = 0.34;
       }
+    }
+  }
+  if (phase == PH_GAME_OVER) {
+    turnTimerMs = 0;
+  } else {
+    if (phase != timerPhase || turn != timerTurn || evSeq != timerEventSeq) {
+      timerPhase = phase;
+      timerTurn = turn;
+      timerEventSeq = evSeq;
+      turnTimerMs = TURN_TIMEOUT_MS;
+    }
+    let hasHumanDiscard = false;
+    if (phase == PH_DISCARD) {
+      for (let p = 0; p < seatCount; p++) {
+        if (DISCARD_OWED[p] > 0 && !isBotSeat(p)) {
+          hasHumanDiscard = true;
+          break;
+        }
+      }
+    }
+    const shouldTime = phase == PH_DISCARD ? hasHumanDiscard : !isBotSeat(turn);
+    if (shouldTime) {
+      const previousSeconds = <i32>Mathf.ceil(turnTimerMs / 1000);
+      turnTimerMs = max<f32>(0, turnTimerMs - dtMs);
+      if (turnTimerMs <= 0) {
+        autoTimedOutTurn();
+        turnTimerMs = TURN_TIMEOUT_MS;
+        timerPhase = phase;
+        timerTurn = turn;
+        timerEventSeq = evSeq;
+        if (!broadcastPending) broadcastState();
+      } else if (<i32>Mathf.ceil(turnTimerMs / 1000) != previousSeconds) {
+        broadcastState();
+      }
+    } else {
+      turnTimerMs = 0;
     }
   }
   if (broadcastPending) broadcastState();
@@ -1308,11 +1372,16 @@ export function dealerDebugSetPort(pIdx: i32, edgeIdx: i32, portType: i32): void
 export function dealerDebugSetTurnPhase(seat: i32, ph: i32): void {
   turn = seat;
   phase = ph;
+  timerPhase = phase;
+  timerTurn = turn;
+  timerEventSeq = evSeq;
+  turnTimerMs = TURN_TIMEOUT_MS;
   devPlayedThisTurn = false;
   freeRoadsLeft = ph == PH_ROAD_BUILDING ? 2 : 0;
   refreshVPAndCheckWin();
   broadcastState();
 }
+export function dealerDebugTimer(): i32 { return <i32>Mathf.ceil(turnTimerMs / 1000); }
 
 export function dealerDebugPlaceBuilding(seat: i32, v: i32, bld: i32): void {
   if (v < 0 || v >= vertexCount) return;

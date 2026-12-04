@@ -31,6 +31,7 @@ interface RoomStoreState {
   room: RoomState | null;
   peers: Record<string, PeerStatus>;
   disconnectedPeers: Record<string, string>;
+  lastPeerLeft: string | null;
   rematchReady: string[];
   rematchInviter: string | null;
   game: GameSession | null;
@@ -44,6 +45,7 @@ interface RoomStoreState {
   practice: (gameId: string) => void;
   joinRoom: (roomId: string) => void;
   leaveRoom: () => void;
+  clearLastPeerLeft: () => void;
   startGame: () => void;
   requestRematch: () => void;
   /** Host only: the room cleared a campaign stage; the server credits every member. */
@@ -147,19 +149,25 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
       case 'peer_left': {
         const label = message.username || 'Một người chơi';
         useToastStore.getState().push(`${label} đã rời phòng`);
-        if (get().game !== null) {
-          set((s) => ({
-            disconnectedPeers: { ...s.disconnectedPeers, [message.peerId]: label },
-            peers: { ...s.peers, [message.peerId]: 'closed' },
-          }));
-        }
+        set((s) => ({
+          lastPeerLeft: label,
+          ...(s.game !== null
+            ? {
+                disconnectedPeers: { ...s.disconnectedPeers, [message.peerId]: label },
+                peers: { ...s.peers, [message.peerId]: 'closed' as const },
+              }
+            : {}),
+        }));
         return;
       }
 
       case 'room_left':
         teardownMesh();
         useSocialStore.getState().clearRoomChat();
-        set({ room: null, peers: {}, disconnectedPeers: {}, rematchReady: [], rematchInviter: null, game: null });
+        set({
+          room: null, peers: {}, disconnectedPeers: {}, lastPeerLeft: null,
+          rematchReady: [], rematchInviter: null, game: null,
+        });
         return;
 
       case 'signal':
@@ -170,6 +178,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
         const room = get().room;
         set({
           disconnectedPeers: {},
+          lastPeerLeft: null,
           rematchReady: [],
           rematchInviter: null,
           game: {
@@ -213,6 +222,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
     room: null,
     peers: {},
     disconnectedPeers: {},
+    lastPeerLeft: null,
     rematchReady: [],
     rematchInviter: null,
     game: null,
@@ -233,6 +243,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
             room: null,
             peers: {},
             disconnectedPeers: {},
+            lastPeerLeft: null,
             rematchReady: [],
             rematchInviter: null,
             game: null,
@@ -257,6 +268,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
         room: null,
         peers: {},
         disconnectedPeers: {},
+        lastPeerLeft: null,
         rematchReady: [],
         rematchInviter: null,
         game: null,
@@ -271,6 +283,7 @@ export const useRoomStore = create<RoomStoreState>()((set, get) => {
     },
     joinRoom: (roomId) => send({ type: 'join_room', roomId }),
     leaveRoom: () => send({ type: 'leave_room' }),
+    clearLastPeerLeft: () => set({ lastPeerLeft: null }),
     startGame: () => send({ type: 'start_game' }),
     requestRematch: () => send({ type: 'rematch_request' }),
     reportProgress: (stage) => send({ type: 'report_progress', stage }),

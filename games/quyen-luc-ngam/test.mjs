@@ -527,7 +527,7 @@ test('timeouts: idle turn takes income, silent windows pass', () => {
   const t = new Table(3);
   t.start();
   t.setTurn(1);
-  t.tick(61000, 500);
+  t.tick(31000, 500);
   assert.equal(t.coins(1), 3);
   assert.equal(t.turn, 2);
   t.send(2, MSG.ACTION, A.TAX, 255);

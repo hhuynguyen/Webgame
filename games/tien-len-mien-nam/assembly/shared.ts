@@ -11,6 +11,7 @@ export const PH_ROUND_OVER: i32 = 2;
 // Shuffle + deal animation: riffle for RIFFLE_MS, then deal the cards one by one.
 export const SHUFFLE_MS: f32 = 2800;
 export const RIFFLE_MS: f32 = 1100;
+export const TURN_TIMEOUT_MS: f32 = 30000;
 
 // Reliable network messages
 export const MSG_HELLO: i32 = 1;
@@ -105,3 +106,4 @@ export const OFF_MY_HAND: i32 = 48;
 export const OFF_TBL_CARDS: i32 = 61;
 export const OFF_TOI_TRANG: i32 = 74;
 export const OFF_SHUFFLE_MS: i32 = 76;
+export const OFF_TURN_TIMER: i32 = 78;

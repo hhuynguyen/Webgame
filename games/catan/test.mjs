@@ -679,4 +679,26 @@ function doFullSnakeSetup(m, players) {
   console.log(`[pass] Solo vs 3 Bots soak win (seat ${winSeat} in ${ticks} ticks), UI Click Loopback, Rematch & 6P Extended P2P`);
 }
 
+// ---------- 9. Human Turn Timeout ----------
+{
+  const m = new Match(2, 3030);
+  const d = m.dealer;
+  assert.equal(d.debug_timer(), 30);
+  d.game_update(30000);
+  m.pump();
+  assert.equal(d.debug_phase(), PH.SETUP_ROAD, 'timeout chooses a legal setup settlement');
+  d.game_update(30000);
+  m.pump();
+  assert.equal(d.debug_phase(), PH.SETUP_SET, 'timeout places the required setup road');
+  assert.equal(d.debug_turn(), 1, 'snake setup advances after an automatic action');
+
+  d.debug_set_turn_phase(0, PH.MAIN);
+  assert.equal(d.debug_timer(), 30);
+  d.game_update(30000);
+  m.pump();
+  assert.equal(d.debug_phase(), PH.ROLL, 'idle main turn is ended automatically');
+  assert.equal(d.debug_turn(), 1);
+  console.log('[pass] 30-second Catan timeout selects mandatory setup moves and ends idle turns');
+}
+
 console.log('ALL CATAN TESTS PASSED!');

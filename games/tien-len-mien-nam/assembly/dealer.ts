@@ -12,7 +12,8 @@ import {
   OFF_EV_SEQ, OFF_EV_TARGET, OFF_EV_TYPE, OFF_MUST_CARD, NO_CARD, OFF_MY_HAND, OFF_MY_LEN, OFF_PASSED,
   OFF_PHASE, OFF_ROUND, OFF_SCORES, OFF_SEATS, OFF_SHUFFLE_MS, OFF_TABLE_OWNER, OFF_TBL_CARDS,
   OFF_TBL_HIGH, OFF_TBL_LEN, OFF_TBL_TYPE, OFF_THOI, OFF_TOI_TRANG, OFF_TURN, OFF_WINNER,
-  PH_PLAYING, PH_ROUND_OVER, PH_SHUFFLE, SHUFFLE_MS, STATE_LEN, TOI_NONE,
+  OFF_TURN_TIMER, PH_PLAYING, PH_ROUND_OVER, PH_SHUFFLE, SHUFFLE_MS, STATE_LEN, TOI_NONE,
+  TURN_TIMEOUT_MS,
 } from "./shared";
 import { viewOnState } from "./view";
 
@@ -53,6 +54,7 @@ let evBonus: i32 = 0;
 
 let shuffleTimer: f32 = 0;
 let botTimer: f32 = 0;
+let turnTimerMs: f32 = 0;
 let localSeat: i32 = 0;
 
 function randBelow(n: i32): i32 {
@@ -119,6 +121,7 @@ function buildStateFor(seat: i32): void {
   }
   store<u8>(OUT_BUF + <usize>OFF_TOI_TRANG, <u8>toiTrangKind);
   store<u16>(OUT_BUF + <usize>OFF_SHUFFLE_MS, <u16>min(<i32>shuffleTimer, 65535));
+  store<u16>(OUT_BUF + <usize>OFF_TURN_TIMER, <u16>Mathf.ceil(turnTimerMs / 1000));
 }
 
 function broadcastState(): void {
@@ -168,6 +171,7 @@ function startRound(r: i32): void {
   phase = PH_SHUFFLE;
   shuffleTimer = 0;
   botTimer = 0;
+  turnTimerMs = 0;
   tableLen = 0;
   tableType = COMBO_INVALID;
   tableHigh = 0;
@@ -196,6 +200,7 @@ function startRound(r: i32): void {
 
 function finishRound(winSeat: i32, toiKind: i32): void {
   phase = PH_ROUND_OVER;
+  turnTimerMs = 0;
   winner = winSeat;
   lastWinner = winSeat;
   toiTrangKind = toiKind;
@@ -331,6 +336,7 @@ function applyPlay(seat: i32, cards: StaticArray<u8>, count: i32): bool {
     turn = next;
   }
 
+  turnTimerMs = soloBots && turn > 0 ? 0 : TURN_TIMEOUT_MS;
   pushEvent(ev, seat, target, bonus);
   botTimer = 0;
   broadcastState();
@@ -346,6 +352,7 @@ function applyPass(seat: i32): bool {
   } else {
     turn = next;
   }
+  turnTimerMs = soloBots && turn > 0 ? 0 : TURN_TIMEOUT_MS;
   pushEvent(EV_PASS, seat, 255, 0);
   botTimer = 0;
   broadcastState();
@@ -365,7 +372,26 @@ function enterPlayingAfterShuffle(): void {
   }
   phase = PH_PLAYING;
   botTimer = 0;
+  turnTimerMs = soloBots && turn > 0 ? 0 : TURN_TIMEOUT_MS;
   broadcastState();
+}
+
+function playAutomaticTurn(): void {
+  const seat = turn;
+  const count = copySeatHand(seat);
+  const moveLen = findBotMove(SEAT_HAND, count, tableType, tableLen, tableHigh, mustCard, BOT_MOVE);
+  if (moveLen > 0 && applyPlay(seat, BOT_MOVE, moveLen)) return;
+  if (applyPass(seat)) return;
+  if (tableLen == 0 && count > 0) {
+    let card = <i32>SEAT_HAND[0];
+    if (mustCard >= 0) {
+      for (let i = 0; i < count; i++) {
+        if (<i32>SEAT_HAND[i] == mustCard) { card = mustCard; break; }
+      }
+    }
+    BOT_MOVE[0] = <u8>card;
+    applyPlay(seat, BOT_MOVE, 1);
+  }
 }
 
 // ---------- Public Dealer Entrypoints ----------
@@ -381,6 +407,7 @@ export function dealerInit(players: i32, local: i32): void {
 }
 
 export function dealerUpdate(dt: f32): void {
+  if (localSeat != 0) return;
   if (phase == PH_SHUFFLE) {
     shuffleTimer += dt;
     if (shuffleTimer >= SHUFFLE_MS) {
@@ -388,22 +415,21 @@ export function dealerUpdate(dt: f32): void {
     }
     return;
   }
-  if (phase == PH_PLAYING && soloBots && turn > 0) {
+  if (phase != PH_PLAYING) return;
+  if (soloBots && turn > 0) {
     botTimer += dt;
     if (botTimer >= 850) {
       botTimer = 0;
-      const n = copySeatHand(turn);
-      const len = findBotMove(SEAT_HAND, n, tableType, tableLen, tableHigh, mustCard, BOT_MOVE);
-      if (len > 0) {
-        if (!applyPlay(turn, BOT_MOVE, len)) applyPass(turn);
-      } else {
-        if (!applyPass(turn)) {
-          // Fallback: force single lowest card if free lead failed
-          BOT_MOVE[0] = SEAT_HAND[0];
-          applyPlay(turn, BOT_MOVE, 1);
-        }
-      }
+      playAutomaticTurn();
     }
+    return;
+  }
+  const previousSeconds = <i32>Mathf.ceil(turnTimerMs / 1000);
+  turnTimerMs = max<f32>(0, turnTimerMs - dt);
+  if (turnTimerMs <= 0) {
+    playAutomaticTurn();
+  } else if (<i32>Mathf.ceil(turnTimerMs / 1000) != previousSeconds) {
+    broadcastState();
   }
 }
 
@@ -449,7 +475,12 @@ export function dealerDebugSetHand(seat: i32, ptr: usize, len: i32): void {
 export function dealerDebugSetTurn(seat: i32, requiredCard: i32): void {
   if (seat < 0 || seat >= seatCount) return;
   turn = seat;
+  turnTimerMs = soloBots && turn > 0 ? 0 : TURN_TIMEOUT_MS;
   mustCard = requiredCard >= 0 && requiredCard < DECK_SIZE ? requiredCard : -1;
   clearTableFor(seat);
   broadcastState();
+}
+
+export function dealerDebugTimer(): i32 {
+  return <i32>Mathf.ceil(turnTimerMs / 1000);
 }

@@ -19,7 +19,7 @@ import {
   OFF_MUST_CARD, OFF_MY_HAND, OFF_MY_LEN, OFF_PASSED, OFF_PHASE, OFF_ROUND, OFF_SCORES, OFF_SEATS,
   OFF_SHUFFLE_MS, OFF_TABLE_OWNER, OFF_TBL_CARDS, OFF_TBL_HIGH, OFF_TBL_LEN, OFF_TBL_TYPE,
   OFF_THOI, OFF_TOI_TRANG, OFF_TURN, OFF_WINNER, PH_PLAYING, PH_ROUND_OVER, PH_SHUFFLE, RIFFLE_MS,
-  SHUFFLE_MS, STATE_LEN, TOI_NONE,
+  OFF_TURN_TIMER, SHUFFLE_MS, STATE_LEN, TOI_NONE,
 } from "./shared";
 
 // ---------- Layout (1280 x 720) ----------
@@ -72,6 +72,7 @@ let hasState: bool = false;
 let phase: i32 = PH_SHUFFLE;
 let round: i32 = 0;
 let turn: i32 = 0;
+let turnTimerSeconds: i32 = 0;
 let tableOwner: i32 = 255;
 let mustCard: i32 = -1;
 let winner: i32 = 255;
@@ -339,6 +340,7 @@ export function viewOnState(ptr: usize, len: i32): void {
   seatCount = max(2, min(MAX_PLAYERS, <i32>load<u8>(ptr, OFF_SEATS)));
   soloBots = load<u8>(ptr, OFF_BOTS) != 0;
   turn = <i32>load<u8>(ptr, OFF_TURN);
+  turnTimerSeconds = <i32>load<u16>(ptr, OFF_TURN_TIMER);
   tableOwner = <i32>load<u8>(ptr, OFF_TABLE_OWNER);
   const must = <i32>load<u8>(ptr, OFF_MUST_CARD);
   mustCard = must == NO_CARD ? -1 : must;
@@ -1036,7 +1038,11 @@ function drawLocalSeat(): void {
     const pulse: f32 = 0.6 + 0.4 * Mathf.sin(clock * 0.006);
     setAlpha(pulse);
     setGlow(12, 0x22c55e);
-    text("LƯỢT CỦA BẠN", TABLE_CX, 462, 15, 0x86efac);
+    tReset();
+    tStr("LƯỢT CỦA BẠN · ");
+    tNum(turnTimerSeconds);
+    tStr(" GIÂY");
+    tDraw(TABLE_CX, 462, 15, turnTimerSeconds <= 5 ? 0xf87171 : 0x86efac);
     setGlow(0, 0);
     setAlpha(1);
     setTextAlign(ALIGN_LEFT);
@@ -1062,6 +1068,19 @@ function drawTurnPointer(): void {
     fillEllipse(x + dx / d * k, y + dy / d * k * 0.5, 4 - <f32>i, 4 - <f32>i, 0xfacc15);
   }
   setGlow(0, 0);
+  setTextAlign(ALIGN_CENTER);
+  setFont(FONT_BOLD);
+  tReset();
+  if (soloBots) {
+    tStr("BOT ĐANG ĐÁNH");
+    tDraw(tx, ty - 48, 10, 0xfde68a);
+  } else {
+    tStr("CÒN ");
+    tNum(turnTimerSeconds);
+    tStr(" GIÂY");
+    tDraw(tx, ty - 48, 10, turnTimerSeconds <= 5 ? 0xf87171 : 0xfde68a);
+  }
+  setTextAlign(ALIGN_LEFT);
 }
 
 function drawRoundOver(): void {

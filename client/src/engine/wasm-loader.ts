@@ -91,6 +91,7 @@ export interface GameInstance {
   deliverPacket(fromIndex: number, bytes: Uint8Array): void;
   deliverMessage(fromIndex: number, bytes: Uint8Array): void;
   loadSave(bytes: Uint8Array): void;
+  shouldExit(): boolean;
 }
 
 type WasmFn = (...args: number[]) => unknown;
@@ -153,6 +154,7 @@ interface GameExports {
   game_player_name: WasmFn | null;
   game_player_progress: WasmFn | null;
   game_load_save: WasmFn | null;
+  game_should_exit: WasmFn | null;
   save_buffer_ptr: WasmFn | null;
   save_buffer_size: WasmFn | null;
 }
@@ -183,6 +185,7 @@ function readExports(exports: WebAssembly.Exports): GameExports {
     game_player_name: optional('game_player_name'),
     game_player_progress: optional('game_player_progress'),
     game_load_save: optional('game_load_save'),
+    game_should_exit: optional('game_should_exit'),
     save_buffer_ptr: optional('save_buffer_ptr'),
     save_buffer_size: optional('save_buffer_size'),
   };
@@ -463,6 +466,9 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
       if (saveBytes.length === 0 || saveBytes.length > cap) return;
       bytes(ptr, saveBytes.length).set(saveBytes);
       game.game_load_save(saveBytes.length);
+    },
+    shouldExit() {
+      return Number(game.game_should_exit?.() ?? 0) !== 0;
     },
   };
 }

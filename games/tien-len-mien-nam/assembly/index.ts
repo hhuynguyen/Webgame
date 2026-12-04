@@ -1,6 +1,6 @@
 // Tiến Lên Miền Nam: 52-card Vietnamese card game (2-4 players P2P or Solo vs 3 Bots, ABI v1).
 import {
-  dealerDebugSetHand, dealerDebugSetTurn, dealerDebugSkipShuffle, dealerHandle, dealerInit, dealerUpdate,
+  dealerDebugSetHand, dealerDebugSetTurn, dealerDebugSkipShuffle, dealerDebugTimer, dealerHandle, dealerInit, dealerUpdate,
 } from "./dealer";
 import { fxSeed } from "./fx";
 import { setName } from "./names";
@@ -93,6 +93,7 @@ export function debug_skip_shuffle(): void { if (isDealer) dealerDebugSkipShuffl
 export function debug_set_hand(seat: i32, len: i32): void { if (isDealer) dealerDebugSetHand(seat, INBOX, len); }
 /** Gives `seat` a free lead; `mustCard` >= 0 makes it the first-game opening (-1 = none). */
 export function debug_set_turn(seat: i32, mustCard: i32): void { if (isDealer) dealerDebugSetTurn(seat, mustCard); }
+export function debug_timer(): i32 { return dealerDebugTimer(); }
 export function debug_phase(): i32 { return viewDebugPhase(); }
 export function debug_turn(): i32 { return viewDebugTurn(); }
 export function debug_hand_len(): i32 { return viewDebugHandLen(); }

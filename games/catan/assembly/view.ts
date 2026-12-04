@@ -44,7 +44,7 @@ import {
   OFF_PROD_LIST, OFF_PUBLIC_VP, OFF_RES_COUNTS, OFF_REVEAL_VP, OFF_ROAD_LENS,
   OFF_ROADS_BUILT, OFF_ROBBER_BLOCKED, OFF_ROBBER_HEX, OFF_SEATS, OFF_SETS_BUILT,
   OFF_SETUP_STEP, OFF_TRADE_ACTIVE, OFF_TRADE_FROM, OFF_TRADE_GIVE, OFF_TRADE_WANT,
-  OFF_TURN, OFF_VERTEX_PACK, OFF_WINNER, PH_DISCARD, PH_GAME_OVER, PH_MAIN,
+  OFF_TURN, OFF_TURN_TIMER, OFF_VERTEX_PACK, OFF_WINNER, PH_DISCARD, PH_GAME_OVER, PH_MAIN,
   PH_ROAD_BUILDING, PH_ROBBER_MOVE, PH_ROBBER_STEAL, PH_ROLL, PH_SETUP_ROAD,
   PH_SETUP_SETTLEMENT, PORT_3TO1, PORT_NONE, PORT_WOOD, RES_BRICK, RES_ORE,
   RES_SHEEP, RES_WHEAT, RES_WOOD, WIN_VP,
@@ -87,6 +87,7 @@ let soloBots: bool = true;
 let hasState: bool = false;
 let phase: i32 = PH_SETUP_SETTLEMENT;
 let turn: i32 = 0;
+let turnTimerSeconds: i32 = 0;
 let setupStep: i32 = 0;
 let lastSetupVertex: i32 = 0;
 let die1: i32 = 0;
@@ -224,6 +225,7 @@ export function viewOnState(ptr: usize, len: i32): void {
   if (ext != isExtended) initTopology(ext);
 
   turn = <i32>load<u8>(ptr + OFF_TURN);
+  turnTimerSeconds = <i32>load<u16>(ptr + OFF_TURN_TIMER);
   setupStep = <i32>load<u8>(ptr + OFF_SETUP_STEP);
   lastSetupVertex = <i32>load<u8>(ptr + OFF_LAST_SETUP_V);
   die1 = <i32>load<u8>(ptr + OFF_DIE1);
@@ -1255,7 +1257,19 @@ function drawRightSidebar(): void {
   text("Hành động", 1008, 183, 12, 0xe2e8f0);
   setFont(FONT_SANS);
   setTextAlign(ALIGN_RIGHT);
-  text(myMain ? "LƯỢT CỦA BẠN" : "CHỜ LƯỢT", 1254, 183, 10, myMain ? 0x5eead4 : 0x64748b);
+  tReset();
+  if (phase == PH_GAME_OVER) {
+    tStr("KẾT THÚC");
+    tDraw(1254, 183, 10, 0x64748b);
+  } else if (soloBots && turn != localSeat) {
+    tStr("BOT ĐANG ĐI");
+    tDraw(1254, 183, 10, 0xfde68a);
+  } else {
+    tStr(turn == localSeat ? "LƯỢT CỦA BẠN · " : "CHỜ · ");
+    tNum(turnTimerSeconds);
+    tStr(" GIÂY");
+    tDraw(1254, 183, 10, turnTimerSeconds <= 5 ? 0xf87171 : (myMain ? 0x5eead4 : 0x64748b));
+  }
   fillRect(1008, 190, 246, 1, 0x243b53);
 
   drawButton(

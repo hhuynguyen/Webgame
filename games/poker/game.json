@@ -1,0 +1,39 @@
+{
+  "abi": 1,
+  "id": "poker",
+  "name": "Poker Texas Hold'em",
+  "version": "1.0.0",
+  "description": "Texas Hold'em 2-6 người với chip ảo, cược mù, tố, all-in, chia pot phụ và đấu solo cùng 5 bot. Theo dõi phần trăm cơ hội thắng và thứ hạng tay bài.",
+  "wasm": "game.wasm",
+  "thumbnail": "assets/thumbnail.svg",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "maxPlayers": 6,
+  "tags": [
+    "Card",
+    "Poker",
+    "Strategy"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "label": "Chọn hành động & cược chip"
+    },
+    {
+      "keys": [
+        "Space"
+      ],
+      "label": "Check / theo cược"
+    },
+    {
+      "keys": [
+        "Shift"
+      ],
+      "label": "Bỏ bài"
+    }
+  ]
+}

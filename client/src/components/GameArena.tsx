@@ -254,6 +254,7 @@ interface StageProps {
   aspect: number;
   onAspect: (aspect: number) => void;
   onFps: (fps: number) => void;
+  onExit: () => void;
   soundRef: React.RefObject<SoundBoard | null>;
   onMutedChange: (muted: boolean) => void;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -265,7 +266,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspect, onAspect, onFps, soundRef, onMutedChange, canvasRef }: StageProps) {
+function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspect, onAspect, onFps, onExit, soundRef, onMutedChange, canvasRef }: StageProps) {
   const [state, setState] = useState<'loading' | 'running' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
 
@@ -356,6 +357,10 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
             game.setInput(input.mask);
             game.setPointer(x, y, buttons);
             game.update(dt);
+            if (game.shouldExit()) {
+              onExit();
+              return;
+            }
             game.render();
           } catch (err) {
             fail(err); // Wasm trap: stop the loop instead of spamming errors
@@ -386,7 +391,7 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
       sound.dispose();
       soundRef.current = null;
     };
-  }, [gameId, manifestUrl, players, progress, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onMutedChange]);
+  }, [gameId, manifestUrl, players, progress, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onExit, onMutedChange]);
 
   const pad = `${STAGE_PAD_REM * 2}rem`;
   return (
@@ -456,6 +461,7 @@ export function GameArena() {
   );
 
   const focusCanvas = () => canvasRef.current?.focus();
+  const exitToHub = useCallback(() => leaveRoom(), [leaveRoom]);
   const toggleMute = () => {
     const sound = soundRef.current;
     if (!sound) return;
@@ -501,6 +507,7 @@ export function GameArena() {
         aspect={aspect}
         onAspect={setAspect}
         onFps={setFps}
+        onExit={exitToHub}
         soundRef={soundRef}
         onMutedChange={setMuted}
         canvasRef={canvasRef}

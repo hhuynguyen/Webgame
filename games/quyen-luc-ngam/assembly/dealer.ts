@@ -20,7 +20,7 @@ import {
 import { viewOnState } from "./view";
 
 // Decision windows (ms). Silence counts as "pass", so a missing player never stalls the table.
-const T_ACTION: f32 = 60000;
+const T_ACTION: f32 = 30000;
 const T_RESPOND: f32 = 12000;
 const T_REVEAL_CHALLENGE: f32 = 1300;
 const T_REVEAL_RESULT: f32 = 2300;

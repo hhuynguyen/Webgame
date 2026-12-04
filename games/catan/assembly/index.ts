@@ -9,7 +9,7 @@ import {
   dealerDebugGetRes, dealerDebugGetVP, dealerDebugPlaceBuilding,
   dealerDebugPlaceRoad, dealerDebugRoll, dealerDebugSetBank,
   dealerDebugSetDev, dealerDebugSetHex, dealerDebugSetPort,
-  dealerDebugSetRes, dealerDebugSetRobber, dealerDebugSetTurnPhase,
+  dealerDebugSetRes, dealerDebugSetRobber, dealerDebugSetTurnPhase, dealerDebugTimer,
   dealerDebugStepBots, dealerDebugToggleExtended, dealerHandle, dealerInit,
   dealerUpdate,
 } from "./dealer";
@@ -104,6 +104,7 @@ export function debug_set_hex(h: i32, ter: i32, num: i32): void { if (isDealer) 
 export function debug_set_robber(h: i32): void { if (isDealer) dealerDebugSetRobber(h); }
 export function debug_set_port(pIdx: i32, e: i32, pt: i32): void { if (isDealer) dealerDebugSetPort(pIdx, e, pt); }
 export function debug_set_turn_phase(seat: i32, ph: i32): void { if (isDealer) dealerDebugSetTurnPhase(seat, ph); }
+export function debug_timer(): i32 { return isDealer ? dealerDebugTimer() : 0; }
 export function debug_place_building(seat: i32, v: i32, bld: i32): void { if (isDealer) dealerDebugPlaceBuilding(seat, v, bld); }
 export function debug_place_road(seat: i32, e: i32): void { if (isDealer) dealerDebugPlaceRoad(seat, e); }
 export function debug_roll(d1: i32, d2: i32): bool { return isDealer ? dealerDebugRoll(d1, d2) : false; }

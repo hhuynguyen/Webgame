@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="48%" r="70%">
+      <stop stop-color="#166534"/>
+      <stop offset="1" stop-color="#052e22"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="#07121b"/>
+  <rect x="18" y="18" width="604" height="324" rx="150" fill="#51300f" stroke="url(#gold)" stroke-width="5"/>
+  <rect x="31" y="30" width="578" height="300" rx="140" fill="url(#felt)" stroke="#d6a84f" stroke-opacity=".5" stroke-width="2"/>
+  <ellipse cx="320" cy="196" rx="220" ry="104" fill="none" stroke="#86efac" stroke-opacity=".18" stroke-width="2"/>
+  <g transform="translate(178 92) rotate(-12 48 68)">
+    <rect width="96" height="138" rx="10" fill="#fffdf7"/>
+    <text x="15" y="36" fill="#dc2626" font-family="system-ui,sans-serif" font-size="29" font-weight="900">A</text>
+    <text x="48" y="100" text-anchor="middle" fill="#dc2626" font-family="system-ui,sans-serif" font-size="56">♥</text>
+  </g>
+  <g transform="translate(276 82)">
+    <rect width="96" height="138" rx="10" fill="#fffdf7"/>
+    <text x="15" y="36" fill="#111827" font-family="system-ui,sans-serif" font-size="29" font-weight="900">A</text>
+    <text x="48" y="100" text-anchor="middle" fill="#111827" font-family="system-ui,sans-serif" font-size="56">♠</text>
+  </g>
+  <g transform="translate(374 92) rotate(12 48 68)">
+    <rect width="96" height="138" rx="10" fill="#fffdf7"/>
+    <text x="15" y="36" fill="#dc2626" font-family="system-ui,sans-serif" font-size="29" font-weight="900">K</text>
+    <text x="48" y="100" text-anchor="middle" fill="#dc2626" font-family="system-ui,sans-serif" font-size="56">♦</text>
+  </g>
+  <rect x="130" y="20" width="380" height="52" rx="26" fill="#07121b" fill-opacity=".92" stroke="url(#gold)" stroke-width="2"/>
+  <text x="320" y="55" text-anchor="middle" fill="#fef3c7" font-family="system-ui,sans-serif" font-size="26" font-weight="900" letter-spacing="3">TEXAS HOLD'EM</text>
+  <g fill="#fbbf24" stroke="#fffbeb" stroke-width="2">
+    <circle cx="248" cy="261" r="20"/><circle cx="286" cy="268" r="20"/><circle cx="324" cy="261" r="20"/>
+    <circle cx="362" cy="268" r="20"/><circle cx="400" cy="261" r="20"/>
+  </g>
+  <text x="320" y="317" text-anchor="middle" fill="#a7f3d0" font-family="system-ui,sans-serif" font-size="13" font-weight="700" letter-spacing="4">VIRTUAL CHIPS · P2P TABLE</text>
+</svg>

@@ -270,6 +270,8 @@ export function RoomLobby() {
   const selfPeerId = useRoomStore((s) => s.selfPeerId);
   const peers = useRoomStore((s) => s.peers);
   const signaling = useRoomStore((s) => s.connection === 'online');
+  const lastPeerLeft = useRoomStore((s) => s.lastPeerLeft);
+  const clearLastPeerLeft = useRoomStore((s) => s.clearLastPeerLeft);
   const leaveRoom = useRoomStore((s) => s.leaveRoom);
   const startGame = useRoomStore((s) => s.startGame);
   const games = useCatalogStore((s) => s.games);
@@ -305,6 +307,25 @@ export function RoomLobby() {
           <p className="text-sm text-body">{info?.name ?? room.gameId}</p>
         </div>
       </div>
+
+      {lastPeerLeft && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-net-bad/30 bg-net-bad/10 px-4 py-3 text-sm text-red-700 dark:text-red-200"
+        >
+          <span>
+            <strong>{lastPeerLeft}</strong> đã rời phòng. Đang chờ người chơi khác tham gia.
+          </span>
+          <button
+            type="button"
+            onClick={clearLastPeerLeft}
+            className="shrink-0 rounded-lg p-1 transition hover:bg-black/10"
+            aria-label="Đóng thông báo người chơi đã rời phòng"
+          >
+            <X aria-hidden="true" className="h-4 w-4" strokeWidth={STROKE} />
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="space-y-6">

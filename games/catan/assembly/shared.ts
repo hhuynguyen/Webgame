@@ -3,6 +3,7 @@
 export const MAX_PLAYERS: i32 = 6;
 export const NO_OWNER: i32 = 255;
 export const WIN_VP: i32 = 10;
+export const TURN_TIMEOUT_MS: f32 = 30000;
 
 export const MAX_HEXES: i32 = 30;
 export const MAX_VERTICES: i32 = 80;
@@ -162,6 +163,8 @@ export const OFF_EDGE_OWNER: usize = 279; // 109 bytes
 export const OFF_PROD_COUNT: usize = 388; // 1 byte
 export const OFF_PROD_LIST: usize = 389;  // 36 * 4 = 144 bytes (ends at 533)
 export const OFF_MAP_GEN: usize = 534;    // u16 map generation counter
+export const OFF_TURN_TIMER: usize = 536; // u16, seconds remaining
+export const OFF_TURN_TIMER_TOTAL: usize = 538; // u16, seconds per turn
 
 export const STATE_LEN: i32 = 560;
 export const INBOX_SIZE: i32 = 1024;
