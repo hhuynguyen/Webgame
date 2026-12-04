@@ -17,7 +17,7 @@ const cards = (s) => s.split(' ').map(card);
 
 const COMBO = { INVALID: 0, SINGLE: 1, PAIR: 2, TRIPLE: 3, STRAIGHT: 4, FOUR: 5, CONSEC_PAIRS: 6 };
 const PH = { SHUFFLE: 0, PLAYING: 1, ROUND_OVER: 2 };
-const TOI = { NONE: 0, SANH_RONG: 1, TU_QUY_2: 2, FIVE_PAIRS: 3, SIX_PAIRS: 4 };
+const TOI = { NONE: 0, SANH_RONG: 1, TU_QUY_2: 2, FIVE_PAIRS: 3, SIX_PAIRS: 4, TU_QUY_3: 5 };
 const MSG = { HELLO: 1, PLAY: 2, PASS: 3, REMATCH: 4 };
 const KEY = { SPACE: 16, PASS: 32, HINT: 64, CLEAR: 128 };
 
@@ -274,14 +274,16 @@ test('chặt points: heo đen 2, heo đỏ 4, đôi heo 6, hàng 4-8', () => {
   assert.equal(chop('9s', '10s').chop, false);
 });
 
-const toi = (s) => {
+const toi = (s, firstRound = false) => {
   const ids = cards(s);
   rules.peers[0].write(ids);
-  return rules.dealer.debug_toi_trang(ids.length);
+  return rules.dealer.debug_toi_trang(ids.length, firstRound ? 1 : 0);
 };
 
-test('tới trắng: tứ quý heo, sảnh rồng, 5 đôi thông, 6 đôi', () => {
+test('tới trắng: tứ quý heo, tứ quý 3 (ván đầu), sảnh rồng, 5 đôi thông, 6 đôi', () => {
   assert.equal(toi('2s 2c 2d 2h 3s 5c 7d 9h Js Kc Ad 4s 6s'), TOI.TU_QUY_2);
+  assert.equal(toi('3s 3c 3d 3h 4s 5c 7d 9h Js Kc Ad 6s 8d', true), TOI.TU_QUY_3);
+  assert.equal(toi('3s 3c 3d 3h 4s 5c 7d 9h Js Kc Ad 6s 8d', false), TOI.NONE, 'tứ quý 3 only in round 0');
   assert.equal(toi('3s 4c 5d 6h 7s 8c 9d 10h Js Qc Kd Ah 3c'), TOI.SANH_RONG);
   assert.equal(toi('3s 3c 4s 4c 5s 5c 6s 6c 7s 7c 9d Jh 2s'), TOI.FIVE_PAIRS);
   assert.equal(toi('3s 3c 5s 5c 7s 7c 9s 9c Js Jc Ks Kc 2h'), TOI.SIX_PAIRS);
@@ -456,6 +458,22 @@ test('tới trắng at the deal ends the round immediately', () => {
   t.skipShuffle();
   assert.equal(t.phase, PH.ROUND_OVER);
   assert.ok(t.score(0) > 0 || t.score(1) > 0);
+});
+
+test('tới trắng tứ quý 3: wins immediately on round 0, normal play from round 1', () => {
+  const t = new Table(2);
+  const four3s = '3s 3c 3d 3h 4s 5c 7d 9h Js Kc Ad 6s 8d';
+  const normal = '2s 4c 5d 6h 7c 8d 9s 10h Jc Qd Kh Ah 2d';
+  t.rig([four3s, normal], 0);
+  t.skipShuffle();
+  assert.equal(t.phase, PH.ROUND_OVER, 'tứ quý 3 triggers tới trắng in round 0');
+  assert.equal(t.peers[0].e.debug_winner(), 0);
+  assert.ok(t.score(0) > 0);
+
+  t.send(0, MSG.REMATCH);
+  t.rig([four3s, normal], 0);
+  t.skipShuffle();
+  assert.equal(t.phase, PH.PLAYING, 'tứ quý 3 does not trigger tới trắng in round 1');
 });
 
 test('shuffle & deal animation runs, then play starts on every peer', () => {

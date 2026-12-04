@@ -1,7 +1,7 @@
 // Pure Tiến Lên Miền Nam card evaluation, beat rules, Tới Trắng, Thối penalties & Bot AI.
 import {
   COMBO_CONSEC_PAIRS, COMBO_FOUR, COMBO_INVALID, COMBO_PAIR, COMBO_SINGLE, COMBO_STRAIGHT, COMBO_TRIPLE,
-  HAND_MAX, TOI_5_DOI_THONG, TOI_6_DOI, TOI_NONE, TOI_SANH_RONG, TOI_TU_QUY_2,
+  HAND_MAX, TOI_5_DOI_THONG, TOI_6_DOI, TOI_NONE, TOI_SANH_RONG, TOI_TU_QUY_2, TOI_TU_QUY_3,
 } from "./shared";
 
 @inline export function cardRank(card: i32): i32 {
@@ -190,11 +190,12 @@ function countRanks(hand: StaticArray<u8>, len: i32): void {
   for (let i = 0; i < len; i++) RANK_CNT[cardRank(<i32>hand[i])]++;
 }
 
-export function checkToiTrang(hand: StaticArray<u8>, len: i32): i32 {
+export function checkToiTrang(hand: StaticArray<u8>, len: i32, firstRound: bool = false): i32 {
   if (len != HAND_MAX) return TOI_NONE;
   countRanks(hand, len);
 
   if (RANK_CNT[12] == 4) return TOI_TU_QUY_2;
+  if (firstRound && RANK_CNT[0] == 4) return TOI_TU_QUY_3;
 
   let hasAll12 = true;
   for (let r = 0; r < 12; r++) {

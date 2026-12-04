@@ -357,7 +357,7 @@ function enterPlayingAfterShuffle(): void {
   for (let step = 0; step < seatCount; step++) {
     const s = (turn + step) % seatCount;
     const n = copySeatHand(s);
-    const toi = checkToiTrang(SEAT_HAND, n);
+    const toi = checkToiTrang(SEAT_HAND, n, round == 0);
     if (toi != TOI_NONE) {
       finishRound(s, toi);
       return;

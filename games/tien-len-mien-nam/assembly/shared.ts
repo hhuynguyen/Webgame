@@ -48,6 +48,7 @@ export const TOI_SANH_RONG: i32 = 1;
 export const TOI_TU_QUY_2: i32 = 2;
 export const TOI_5_DOI_THONG: i32 = 3;
 export const TOI_6_DOI: i32 = 4;
+export const TOI_TU_QUY_3: i32 = 5;
 
 // MSG_STATE layout (128 bytes):
 //   0 u8  MSG_STATE

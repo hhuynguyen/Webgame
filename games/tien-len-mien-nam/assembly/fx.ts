@@ -11,7 +11,7 @@ import { tName } from "./names";
 import {
   EV_3_DOI_THONG, EV_4_DOI_THONG, EV_CHAT_DOI_HEO, EV_CHAT_HEO, EV_DEAL, EV_HEO, EV_PASS,
   EV_PLAY, EV_ROUND_WIN, EV_TOI_TRANG, EV_TU_QUY, TOI_5_DOI_THONG, TOI_6_DOI, TOI_SANH_RONG,
-  TOI_TU_QUY_2,
+  TOI_TU_QUY_2, TOI_TU_QUY_3,
 } from "./shared";
 
 const CX: f32 = 640;
@@ -473,6 +473,7 @@ function renderBanner(soloBots: bool): void {
     tStr(" – ");
     if (bannerTarget == TOI_SANH_RONG) tStr("Sảnh Rồng 3→A");
     else if (bannerTarget == TOI_TU_QUY_2) tStr("Tứ Quý Heo");
+    else if (bannerTarget == TOI_TU_QUY_3) tStr("Tứ Quý 3 (Ván đầu)");
     else if (bannerTarget == TOI_5_DOI_THONG) tStr("5 Đôi Thông");
     else if (bannerTarget == TOI_6_DOI) tStr("6 Đôi");
     tDraw(CX, y + 34, 18, 0xffffff);

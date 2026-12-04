@@ -114,10 +114,10 @@ export function debug_is_chop(pt: i32, pl: i32, ph: i32, nt: i32, nl: i32): bool
 export function debug_chop_points(pt: i32, pl: i32, ph: i32): i32 { return chopPoints(pt, pl, ph); }
 
 /** Tới Trắng kind for the `len` cards in the net buffer. */
-export function debug_toi_trang(len: i32): i32 {
+export function debug_toi_trang(len: i32, firstRound: bool): i32 {
   const n = min(len, HAND_MAX);
   for (let i = 0; i < n; i++) DBG_CARDS[i] = load<u8>(INBOX + <usize>i);
-  return checkToiTrang(DBG_CARDS, n);
+  return checkToiTrang(DBG_CARDS, n, firstRound);
 }
 
 /** Thối penalty for the `len` cards in the net buffer. */
