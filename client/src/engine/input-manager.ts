@@ -30,7 +30,7 @@ const KEY_BINDINGS: Readonly<Record<string, number>> = {
 };
 
 export interface PointerState {
-  /** Position in canvas pixel space (not CSS pixels). */
+  /** Position in logical game coordinates (manifest canvas width/height). */
   x: number;
   y: number;
   /** Bitmask, same as MouseEvent.buttons. */
@@ -48,6 +48,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 /** Captures keyboard (window) and pointer (canvas) input into a compact state. */
 export class InputManager {
   private readonly canvas: HTMLCanvasElement;
+  private logicalWidth = 0;
+  private logicalHeight = 0;
   private keyMask = 0;
   private readonly pointerState: PointerState = { x: 0, y: 0, buttons: 0 };
   // Buttons pressed since the last frame, so a click shorter than one frame is not lost.
@@ -63,6 +65,11 @@ export class InputManager {
     canvas.addEventListener('pointerdown', this.onPointer);
     canvas.addEventListener('pointerup', this.onPointer);
     canvas.addEventListener('contextmenu', this.preventDefault);
+  }
+
+  setLogicalSize(width: number, height: number): void {
+    this.logicalWidth = width;
+    this.logicalHeight = height;
   }
 
   get mask(): number {
@@ -108,8 +115,10 @@ export class InputManager {
   private readonly onPointer = (event: PointerEvent): void => {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
-    this.pointerState.x = ((event.clientX - rect.left) * this.canvas.width) / rect.width;
-    this.pointerState.y = ((event.clientY - rect.top) * this.canvas.height) / rect.height;
+    const targetW = this.logicalWidth > 0 ? this.logicalWidth : this.canvas.width;
+    const targetH = this.logicalHeight > 0 ? this.logicalHeight : this.canvas.height;
+    this.pointerState.x = ((event.clientX - rect.left) * targetW) / rect.width;
+    this.pointerState.y = ((event.clientY - rect.top) * targetH) / rect.height;
     this.pointerState.buttons = event.buttons;
     if (event.type === 'pointerdown') this.pressedLatch |= event.buttons;
   };

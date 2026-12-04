@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import type { PeerInfo } from '../api/protocol';
 import { SoundBoard } from '../engine/audio';
 import { InputManager } from '../engine/input-manager';
-import { loadGame } from '../engine/wasm-loader';
+import { loadGame, type GameInstance } from '../engine/wasm-loader';
 import type { PeerStatus } from '../engine/webrtc-peer';
 import { errorMessage } from '../lib/guards';
 import { useGameMeta, type ControlHint } from '../lib/gameMeta';
@@ -276,6 +276,7 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
 
     let disposed = false;
     let frameId = 0;
+    let activeGame: GameInstance | null = null;
     const input = new InputManager(canvas);
     const sound = new SoundBoard();
     soundRef.current = sound;
@@ -321,8 +322,14 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
       onProgress: (stage) => useRoomStore.getState().reportProgress(stage),
     })
       .then((game) => {
-        if (disposed) return;
-        if (canvas.width > 0 && canvas.height > 0) onAspect(canvas.width / canvas.height);
+        if (disposed) {
+          game.dispose();
+          return;
+        }
+        activeGame = game;
+        const { width: logicalW, height: logicalH } = game.manifest.canvas;
+        input.setLogicalSize(logicalW, logicalH);
+        if (logicalW > 0 && logicalH > 0) onAspect(logicalW / logicalH);
         game.init(localIndex, players.length, seed, players.map((p) => p.username));
         game.setProgress(progress);
 
@@ -383,6 +390,7 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
+      activeGame?.dispose();
       input.detach();
       mesh?.setPacketHandler(null);
       mesh?.setMessageHandler(null);
@@ -401,7 +409,10 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
         tabIndex={0}
         aria-label="Màn hình game"
         className="block h-auto outline-none"
-        style={{ width: `min(100vw - ${pad}, (100dvh - ${pad}) * ${aspect})` }}
+        style={{
+          width: `min(100vw - ${pad}, (100dvh - ${pad}) * ${aspect})`,
+          aspectRatio: String(aspect),
+        }}
       />
       {state === 'loading' && (
         <div className="absolute inset-0 flex items-center justify-center gap-2 text-white/80">

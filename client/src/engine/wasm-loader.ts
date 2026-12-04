@@ -44,6 +44,8 @@ const MAX_MESSAGE_BYTES = 16 * 1024;
 const MAX_SAVE_BYTES = 256 * 1024;
 const MAX_NAME_BYTES = 48;
 const MAX_ASSETS = 64;
+const MAX_BACKING_WIDTH = 2880;
+const SVG_RASTER_SCALE = 3;
 
 export interface GameManifest {
   abi: number;
@@ -92,6 +94,7 @@ export interface GameInstance {
   deliverMessage(fromIndex: number, bytes: Uint8Array): void;
   loadSave(bytes: Uint8Array): void;
   shouldExit(): boolean;
+  dispose(): void;
 }
 
 type WasmFn = (...args: number[]) => unknown;
@@ -218,11 +221,21 @@ async function loadImage(url: string): Promise<GameImage> {
     throw new Error(`Cannot load image ${url}`);
   }
   if (!new URL(url).pathname.endsWith('.svg')) return img;
-  // Vector art is rasterized once, so filters and gradients are not redrawn every frame.
+  // Vector art is rasterized once at high resolution so HiDPI and upscaled draws stay sharp.
+  const baseW = img.naturalWidth || 1;
+  const baseH = img.naturalHeight || 1;
+  const scale = Math.max(1, Math.min(SVG_RASTER_SCALE, MAX_BACKING_WIDTH / baseW));
   const raster = document.createElement('canvas');
-  raster.width = img.naturalWidth || 1;
-  raster.height = img.naturalHeight || 1;
-  raster.getContext('2d')?.drawImage(img, 0, 0, raster.width, raster.height);
+  raster.width = Math.max(1, Math.round(baseW * scale));
+  raster.height = Math.max(1, Math.round(baseH * scale));
+  img.width = raster.width;
+  img.height = raster.height;
+  const rctx = raster.getContext('2d');
+  if (rctx) {
+    rctx.imageSmoothingEnabled = true;
+    rctx.imageSmoothingQuality = 'high';
+    rctx.drawImage(img, 0, 0, raster.width, raster.height);
+  }
   return raster;
 }
 
@@ -243,11 +256,49 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
   );
 
   const { canvas } = host;
-  canvas.width = manifest.canvas.width;
-  canvas.height = manifest.canvas.height;
+  const logicalW = manifest.canvas.width;
+  const logicalH = manifest.canvas.height;
+  const maxW = Math.max(logicalW, MAX_BACKING_WIDTH);
+  const aspect = logicalW / logicalH;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
-  ctx.textBaseline = 'alphabetic';
+
+  let scaleX = 1;
+  let scaleY = 1;
+  let needsResize = true;
+
+  const applyContextDefaults = (): void => {
+    ctx.textBaseline = 'alphabetic';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+  };
+
+  const syncCanvasSize = (): void => {
+    if (!needsResize) return;
+    needsResize = false;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const desiredW = rect.width > 0 ? rect.width * dpr : logicalW * dpr;
+    const targetW = Math.min(maxW, Math.max(logicalW, Math.round(desiredW)));
+    const targetH = Math.max(logicalH, Math.round(targetW / aspect));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      applyContextDefaults();
+    }
+    scaleX = canvas.width / logicalW;
+    scaleY = canvas.height / logicalH;
+  };
+
+  const markResize = (): void => {
+    needsResize = true;
+  };
+  const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(markResize) : null;
+  resizeObserver?.observe(canvas);
+  window.addEventListener('resize', markResize);
+
+  syncCanvasSize();
+  applyContextDefaults();
 
   // Set after instantiation; imports are only called from exported functions.
   let memory: WebAssembly.Memory | null = null;
@@ -273,7 +324,7 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
   let maxTextWidth = 0;
   const resetDrawState = (): void => {
     maxTextWidth = 0;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
     ctx.shadowColor = 'transparent';
@@ -307,13 +358,13 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
     clear(color: number): void {
       resetDrawState();
       ctx.fillStyle = css(color);
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, logicalW, logicalH);
     },
     set_alpha(alpha: number): void {
       ctx.globalAlpha = Math.min(Math.max(alpha, 0), 1);
     },
     set_glow(blur: number, color: number): void {
-      ctx.shadowBlur = Math.max(blur, 0);
+      ctx.shadowBlur = Math.max(blur, 0) * scaleX;
       ctx.shadowColor = blur > 0 ? css(color) : 'transparent';
     },
     set_text_align(align: number): void {
@@ -323,7 +374,7 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
       fontStyle = style === 1 || style === 2 ? style : 0;
     },
     set_origin(x: number, y: number): void {
-      ctx.setTransform(1, 0, 0, 1, x, y);
+      ctx.setTransform(scaleX, 0, 0, scaleY, x * scaleX, y * scaleY);
     },
     set_text_max_width(width: number): void {
       maxTextWidth = Math.max(width, 0);
@@ -444,6 +495,7 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
       game.game_update(dtMs);
     },
     render() {
+      syncCanvasSize();
       game.game_render();
     },
     setInput(mask) {
@@ -469,6 +521,10 @@ export async function loadGame(manifestUrl: string, host: GameHost): Promise<Gam
     },
     shouldExit() {
       return Number(game.game_should_exit?.() ?? 0) !== 0;
+    },
+    dispose() {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', markResize);
     },
   };
 }
