@@ -1,0 +1,18 @@
+{
+  "abi": 1,
+  "id": "thuong-hoi-da-quy",
+  "name": "Thương Hội Đá Quý",
+  "version": "1.0.0",
+  "description": "Game thẻ chiến thuật xây dựng thương hội: gom ngọc quý, mua thẻ phát triển để giảm giá vĩnh viễn, mời Quý nhân bảo trợ và cán mốc 15 ★ trước đối thủ. 2-4 người P2P hoặc Solo đấu 3 Bot.",
+  "wasm": "game.wasm",
+  "canvas": { "width": 1280, "height": 720 },
+  "maxPlayers": 4,
+  "thumbnail": "assets/thumbnail.svg",
+  "assets": [],
+  "tags": ["Board", "Card", "Strategy"],
+  "controls": [
+    { "keys": ["Mouse"], "label": "Chọn ngọc trong kho, chọn thẻ để Mua / Giữ" },
+    { "keys": ["Space"], "label": "Xác nhận (Lấy ngọc / Mua thẻ / Chơi lại)" },
+    { "keys": ["Shift"], "label": "Huỷ lựa chọn" }
+  ]
+}
