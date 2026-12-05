@@ -397,30 +397,63 @@
         btnLaunch.disabled = !engineReady;
       }
 
+      function showErrorOverlay(msg) {
+        launcher.style.display = 'block';
+        canvas.style.display = 'none';
+        appendLog('ERROR: ' + msg);
+      }
+
+      window.addEventListener('error', (ev) => {
+        showErrorOverlay(ev.message || 'Unknown runtime error');
+      });
+      window.addEventListener('unhandledrejection', (ev) => {
+        showErrorOverlay(String(ev.reason || 'Unhandled promise rejection'));
+      });
+
       function launchEngine() {
         if (!engineReady || launched) return;
+        if (!window.crossOriginIsolated) {
+          showErrorOverlay('Thiếu Cross-Origin Isolation (SharedArrayBuffer). Hãy restart lại server sau khi pull code mới.');
+          return;
+        }
         launched = true;
         launcher.style.display = 'none';
         canvas.style.display = 'block';
         canvas.focus();
 
         window.Module = {
+          noInitialRun: true,
           canvas,
-          preRun: [() => {
-            if (typeof window.FS === 'undefined') return;
-            for (const [name, bytes] of cachedFiles.entries()) {
-              window.FS.writeFile('/' + name, bytes);
-              window.FS.writeFile('/' + name.toLowerCase(), bytes);
-            }
-          }],
           locateFile: (path) => './' + path,
           print: (text) => console.log('[RA]', text),
           printErr: (text) => console.warn('[RA]', text),
+          onAbort: (what) => showErrorOverlay('WASM abort: ' + what),
+          onRuntimeInitialized() {
+            try {
+              const mod = window.Module;
+              const fs = mod.FS || window.FS;
+              if (!fs) throw new Error('Emscripten FS is not exported');
+              try { fs.mkdir('/game'); } catch {}
+              try { fs.mkdir('/saves'); } catch {}
+              for (const [name, bytes] of cachedFiles.entries()) {
+                fs.writeFile('/game/' + name, bytes);
+                const lower = name.toLowerCase();
+                if (lower !== name) fs.writeFile('/game/' + lower, bytes);
+              }
+              try { fs.chdir('/game'); } catch {}
+              const runMain = mod.callMain || window.callMain;
+              if (typeof runMain !== 'function') throw new Error('callMain is not exported');
+              runMain([]);
+            } catch (err) {
+              showErrorOverlay(err && err.message ? err.message : String(err));
+            }
+          },
         };
 
         const script = document.createElement('script');
         script.src = './ra.js';
         script.async = true;
+        script.onerror = () => showErrorOverlay('Không tải được ./ra.js');
         document.body.appendChild(script);
       }
 

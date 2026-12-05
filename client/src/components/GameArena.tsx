@@ -514,6 +514,7 @@ function Stage({
           src={iframeSrc}
           title={gameId}
           tabIndex={0}
+          allow="cross-origin-isolated; autoplay"
           sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
           className="block border-0 outline-none"
           style={frameStyle}

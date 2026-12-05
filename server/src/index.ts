@@ -15,6 +15,13 @@ const gameCount = loadGameCatalog();
 
 const app = express();
 app.disable('x-powered-by');
+// Enable Cross-Origin Isolation so pthread-based Emscripten builds (SharedArrayBuffer) run cleanly.
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  next();
+});
 app.use('/api/saves', savesRouter);
 app.use(express.json({ limit: '16kb' }));
 
