@@ -1,0 +1,17 @@
+{
+  "abi": 1,
+  "id": "catte",
+  "name": "Bài Catte (Sắc Tê)",
+  "version": "1.0.0",
+  "description": "Game bài Catte 6 lá truyền thống Việt Nam (2-6 người P2P hoặc Solo đấu 3 Bot). Đầy đủ luật Đánh Tồn, Úp bài, Chết Tùng, Chưng bài, Thắng Trắng.",
+  "wasm": "game.wasm",
+  "canvas": { "width": 1280, "height": 720 },
+  "maxPlayers": 6,
+  "thumbnail": "assets/thumbnail.svg",
+  "assets": [],
+  "tags": ["Card", "Catte", "Strategy"],
+  "controls": [
+    { "keys": ["Mouse"], "label": "Chọn lá bài, Đánh / Úp bài" },
+    { "keys": ["Space"], "label": "Đánh lá đang chọn" }
+  ]
+}

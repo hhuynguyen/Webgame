@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <radialGradient id="felt" cx="0.5" cy="0.55" r="0.75">
+      <stop offset="0" stop-color="#7a1a3f"/>
+      <stop offset="1" stop-color="#2a0614"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#felt)"/>
+  <ellipse cx="320" cy="214" rx="250" ry="104" fill="none" stroke="#d4af37" stroke-opacity=".35" stroke-width="2"/>
+  <ellipse cx="320" cy="210" rx="190" ry="80" fill="#f43f5e" opacity=".15" filter="url(#glow)"/>
+  <g font-family="system-ui,sans-serif">
+    <g transform="translate(120 112) rotate(-18 46 64)">
+      <rect width="92" height="128" rx="10" fill="#1e3a8a" stroke="#fbbf24" stroke-width="3"/>
+      <rect x="9" y="9" width="74" height="110" rx="7" fill="none" stroke="#fbbf24" stroke-opacity=".6"/>
+      <text x="46" y="76" text-anchor="middle" fill="#fbbf24" font-size="34">♥</text>
+    </g>
+    <g transform="translate(196 94) rotate(-9 46 64)">
+      <rect width="92" height="128" rx="10" fill="#fffdf7" stroke="#d6d3d1" stroke-width="3"/>
+      <text x="14" y="30" fill="#111827" font-size="24" font-weight="900">K</text>
+      <text x="15" y="56" fill="#111827" font-size="22">♠</text>
+      <text x="46" y="98" text-anchor="middle" fill="#111827" font-size="44">♠</text>
+    </g>
+    <g transform="translate(274 84)">
+      <rect width="92" height="128" rx="10" fill="#fffdf7" stroke="#fbbf24" stroke-width="4"/>
+      <text x="14" y="30" fill="#dc2626" font-size="24" font-weight="900">A</text>
+      <text x="15" y="56" fill="#dc2626" font-size="22">♥</text>
+      <text x="46" y="98" text-anchor="middle" fill="#dc2626" font-size="48">♥</text>
+    </g>
+    <g transform="translate(352 94) rotate(9 46 64)">
+      <rect width="92" height="128" rx="10" fill="#fffdf7" stroke="#d6d3d1" stroke-width="3"/>
+      <text x="14" y="30" fill="#dc2626" font-size="24" font-weight="900">10</text>
+      <text x="15" y="56" fill="#dc2626" font-size="22">♦</text>
+      <text x="46" y="98" text-anchor="middle" fill="#dc2626" font-size="44">♦</text>
+    </g>
+    <g transform="translate(428 112) rotate(18 46 64)">
+      <rect width="92" height="128" rx="10" fill="#1e3a8a" stroke="#fbbf24" stroke-width="3"/>
+      <rect x="9" y="9" width="74" height="110" rx="7" fill="none" stroke="#fbbf24" stroke-opacity=".6"/>
+      <text x="46" y="76" text-anchor="middle" fill="#fbbf24" font-size="34">♣</text>
+    </g>
+    <text x="320" y="300" text-anchor="middle" fill="url(#gold)" font-size="58" font-weight="900" letter-spacing="6">CATTE</text>
+    <text x="320" y="334" text-anchor="middle" fill="#fecdd3" font-size="18" font-weight="600">Đánh Tồn · Chưng bài · Lật bài</text>
+    <g transform="translate(470 30) rotate(8)">
+      <rect width="138" height="40" rx="8" fill="none" stroke="#ef4444" stroke-width="4"/>
+      <text x="69" y="28" text-anchor="middle" fill="#ef4444" font-size="20" font-weight="900">CHẾT TÙNG</text>
+    </g>
+  </g>
+</svg>
