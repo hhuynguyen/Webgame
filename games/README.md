@@ -143,4 +143,7 @@ opens `url` full-window in a sandboxed iframe; they have no hub rooms and no `wa
 
 - `url` must be an absolute `http(s)` URL on a **different origin** from the hub.
 - `GAME_URL_<ID>` (id upper-cased, `-` → `_`) overrides it at server start, e.g. `GAME_URL_CRAWL`.
+- `"sso": true`: the hub opens `<url>/hub-sso?token=<jwt>` instead, a one-time HS256 token
+  (`aud: "webgame-sso"`, `sub`: hub user id, `name`: username, 60 s) signed with
+  `GAME_SSO_SECRET_<ID>` (>= 32 chars). Without that env var the plain `url` is used.
 - The backing service is deployed separately, see `services/` (e.g. `services/crawl-webtiles`).
