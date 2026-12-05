@@ -27,10 +27,14 @@
       justify-content: center;
     }
     #canvas {
-      width: 100%;
+      width: auto;
       height: 100%;
+      max-width: 100%;
+      max-height: 100%;
       display: none;
       background: #000;
+      image-rendering: pixelated;
+      cursor: default;
       outline: none;
     }
     #launcher {
@@ -149,7 +153,7 @@
 </head>
 <body>
   <div id="stage">
-    <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+    <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
     <section id="launcher">
       <h1>COMMAND &amp; CONQUER: RED ALERT</h1>
       <p class="sub">Tự động tải dữ liệu game từ server (lưu cache IndexedDB 1 lần duy nhất cho các ván sau).</p>
@@ -515,6 +519,13 @@
       });
       btnClear.addEventListener('click', () => { void clearCachedFiles(); });
       btnLaunch.addEventListener('click', launchEngine);
+      canvas.addEventListener('pointerdown', () => {
+        canvas.focus();
+        try {
+          const sdlCtx = window.SDL2 && window.SDL2.audioContext;
+          if (sdlCtx && sdlCtx.state === 'suspended') void sdlCtx.resume();
+        } catch {}
+      });
 
       void boot();
     })();
