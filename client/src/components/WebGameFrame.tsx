@@ -1,5 +1,6 @@
 import { ArrowLeft, ExternalLink, Loader2, Maximize, Minimize } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
 import type { GameInfo } from '../api/protocol';
 
 const STROKE = 1.75;
@@ -28,11 +29,34 @@ function useFullscreen(target: React.RefObject<HTMLElement | null>): [boolean, (
   return [full, toggle];
 }
 
+/**
+ * Asks the hub for the game's launch URL (a one-time sign-on link when the game supports it).
+ * Falls back to the plain play URL, so the game still opens with its own login.
+ */
+function useLaunchUrl(game: GameInfo): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setUrl(null);
+    api
+      .launchGame(game.id)
+      .catch(() => game.playUrl)
+      .then((next) => {
+        if (live) setUrl(next);
+      });
+    return () => {
+      live = false;
+    };
+  }, [game.id, game.playUrl]);
+  return url;
+}
+
 /** Full-window player for `kind: 'web'` games: a toolbar plus the game's own web client in an iframe. */
 export function WebGameFrame({ game, onClose }: { game: GameInfo; onClose: () => void }) {
   const shell = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [full, toggleFull] = useFullscreen(shell);
+  const src = useLaunchUrl(game);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -77,20 +101,22 @@ export function WebGameFrame({ game, onClose }: { game: GameInfo; onClose: () =>
         </button>
       </header>
       <div className="relative min-h-0 flex-1">
-        {!loaded && (
+        {(!loaded || !src) && (
           <div className="absolute inset-0 flex items-center justify-center text-white/70">
             <Loader2 aria-label="Đang tải" className="h-6 w-6 animate-spin" />
           </div>
         )}
-        <iframe
-          src={game.playUrl}
-          title={game.name}
-          sandbox={SANDBOX}
-          allow={ALLOW}
-          referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(true)}
-          className="h-full w-full border-0"
-        />
+        {src && (
+          <iframe
+            src={src}
+            title={game.name}
+            sandbox={SANDBOX}
+            allow={ALLOW}
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
+            className="h-full w-full border-0"
+          />
+        )}
       </div>
     </div>
   );

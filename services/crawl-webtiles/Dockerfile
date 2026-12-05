@@ -37,8 +37,11 @@ RUN rm -f webserver/games.d/*.yaml
 COPY games.yaml webserver/games.d/hub.yaml
 COPY config-hub.py /tmp/config-hub.py
 COPY init-player.sh /usr/local/bin/crawl-init-player
+COPY hub_patch.py webserver/webtiles/hub_patch.py
 RUN cat /tmp/config-hub.py >> webserver/config.py && rm /tmp/config-hub.py \
   && sed -i "s/@CRAWL_VERSION@/${CRAWL_VERSION}/" webserver/games.d/hub.yaml \
+  && sed -i "s/^\( *\)gzip=config.get('use_gzip'), \*\*settings)$/&\n    import webtiles.hub_patch; webtiles.hub_patch.install(application)/" webserver/webtiles/server.py \
+  && grep -q "hub_patch.install(application)" webserver/webtiles/server.py \
   && chmod 755 /usr/local/bin/crawl-init-player \
   && mkdir -p /data && chown crawl:crawl /data
 

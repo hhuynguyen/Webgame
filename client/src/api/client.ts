@@ -97,6 +97,13 @@ export const api = {
     throw new ApiError(500, 'Malformed /games response');
   },
 
+  /** URL to open a `kind: 'web'` game at, with a one-time sign-on token when the game supports it. */
+  async launchGame(gameId: string): Promise<string> {
+    const data = await request(`/games/${encodeURIComponent(gameId)}/launch`, { method: 'POST' });
+    if (isRecord(data) && typeof data.url === 'string') return data.url;
+    throw new ApiError(500, 'Malformed launch response');
+  },
+
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
     await request('/auth/change-password', {
       method: 'POST',

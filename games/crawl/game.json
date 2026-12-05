@@ -6,12 +6,28 @@
   "version": "0.34.1",
   "description": "Roguelike kinh điển mã nguồn mở: thám hiểm hầm ngục, chiến đấu và phép thuật theo lượt. Chơi qua WebTiles chính thức, có xem người khác chơi trực tiếp và lưu game trên server.",
   "url": "http://localhost:8080/",
+  "sso": true,
   "maxPlayers": 1,
   "thumbnail": "assets/thumbnail.svg",
-  "tags": ["Roguelike", "RPG", "Turn-based"],
+  "tags": [
+    "Roguelike",
+    "RPG",
+    "Turn-based"
+  ],
   "controls": [
-    { "keys": ["Arrows", "hjklyubn"], "label": "Di chuyển / tấn công" },
-    { "keys": ["?"], "label": "Trợ giúp trong game" }
+    {
+      "keys": [
+        "Arrows",
+        "hjklyubn"
+      ],
+      "label": "Di chuyển / tấn công"
+    },
+    {
+      "keys": [
+        "?"
+      ],
+      "label": "Trợ giúp trong game"
+    }
   ],
   "license": "GPL-2.0-or-later",
   "source": "https://github.com/crawl/crawl"

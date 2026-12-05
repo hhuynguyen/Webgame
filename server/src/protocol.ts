@@ -82,6 +82,11 @@ export interface GameInfo {
   playUrl: string | null;
 }
 
+export interface LaunchResponse {
+  /** Where to open a `kind: 'web'` game; may carry a one-time sign-on token. */
+  url: string;
+}
+
 export interface GamesResponse {
   games: GameInfo[];
 }
