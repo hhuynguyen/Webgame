@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { PeerInfo } from '../api/protocol';
 import { SoundBoard } from '../engine/audio';
+import { createIframeBridge, type IframeBridge } from '../engine/iframe-bridge';
 import { InputManager } from '../engine/input-manager';
-import { loadGame, type GameInstance } from '../engine/wasm-loader';
+import { fetchManifest, loadGame, type GameInstance } from '../engine/wasm-loader';
 import type { PeerStatus } from '../engine/webrtc-peer';
 import { errorMessage } from '../lib/guards';
 import { useGameMeta, type ControlHint } from '../lib/gameMeta';
@@ -252,12 +253,14 @@ interface StageProps {
   selfPeerId: string;
   seed: number;
   aspect: number;
+  muted: boolean;
   onAspect: (aspect: number) => void;
   onFps: (fps: number) => void;
   onExit: () => void;
   soundRef: React.RefObject<SoundBoard | null>;
   onMutedChange: (muted: boolean) => void;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -266,9 +269,31 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspect, onAspect, onFps, onExit, soundRef, onMutedChange, canvasRef }: StageProps) {
+function Stage({
+  gameId,
+  manifestUrl,
+  players,
+  progress,
+  selfPeerId,
+  seed,
+  aspect,
+  muted,
+  onAspect,
+  onFps,
+  onExit,
+  soundRef,
+  onMutedChange,
+  canvasRef,
+  iframeRef,
+}: StageProps) {
   const [state, setState] = useState<'loading' | 'running' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
+  const [iframeSrc, setIframeSrc] = useState<string | null>(null);
+  const bridgeRef = useRef<IframeBridge | null>(null);
+
+  useEffect(() => {
+    bridgeRef.current?.setMuted(muted);
+  }, [muted]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -298,92 +323,108 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
       setState('error');
     };
 
+    const sendReliableToIndex = (toIndex: number, bytes: Uint8Array<ArrayBuffer>) => {
+      if (toIndex < 0) {
+        mesh?.sendReliable(null, bytes);
+        return;
+      }
+      const peer = players[toIndex];
+      if (peer && peer.peerId !== selfPeerId) mesh?.sendReliable(peer.peerId, bytes);
+    };
+
+    const saveSnapshot = (bytes: Uint8Array<ArrayBuffer>) => {
+      void api
+        .putSave(gameId, 'autosave', toBase64(bytes), true)
+        .then(() => useToastStore.getState().push('Đã lưu tiến độ lên server'))
+        .catch(() => useToastStore.getState().push('Lưu game thất bại'));
+    };
+
     setState('loading');
     setError(null);
+    setIframeSrc(null);
 
-    loadGame(manifestUrl, {
-      canvas,
-      send: (bytes) => mesh?.broadcast(bytes),
-      playSound: (id, param) => sound.play(id, param),
-      sendReliable: (toIndex, bytes) => {
-        if (toIndex < 0) {
-          mesh?.sendReliable(null, bytes);
-          return;
-        }
-        const peer = players[toIndex];
-        if (peer && peer.peerId !== selfPeerId) mesh?.sendReliable(peer.peerId, bytes);
-      },
-      onSave: (bytes) => {
-        void api
-          .putSave(gameId, 'autosave', toBase64(bytes), true)
-          .then(() => useToastStore.getState().push('Đã lưu tiến độ lên server'))
-          .catch(() => useToastStore.getState().push('Lưu game thất bại'));
-      },
-      onProgress: (stage) => useRoomStore.getState().reportProgress(stage),
-    })
-      .then((game) => {
-        if (disposed) {
-          game.dispose();
-          return;
-        }
-        activeGame = game;
-        const { width: logicalW, height: logicalH } = game.manifest.canvas;
-        input.setLogicalSize(logicalW, logicalH);
+    const manifestAbsUrl = new URL(manifestUrl, location.href);
+    fetchManifest(manifestAbsUrl.href)
+      .then((manifest) => {
+        if (disposed) return;
+        const { width: logicalW, height: logicalH } = manifest.canvas;
         if (logicalW > 0 && logicalH > 0) onAspect(logicalW / logicalH);
-        game.init(localIndex, players.length, seed, players.map((p) => p.username));
-        game.setProgress(progress);
 
-        mesh?.setMessageHandler((peerId, data) => {
-          const fromIndex = indexByPeer.get(peerId);
-          if (fromIndex === undefined) return;
-          try {
-            game.deliverMessage(fromIndex, new Uint8Array(data));
-          } catch (err) {
-            fail(err);
-          }
-        });
+        if (manifest.runtime === 'iframe') {
+          const entryUrl = new URL(manifest.entry ?? 'index.html', manifestAbsUrl).href;
+          setIframeSrc(entryUrl);
+          return;
+        }
 
-        mesh?.setPacketHandler((peerId, data) => {
-          const fromIndex = indexByPeer.get(peerId);
-          if (fromIndex === undefined) return;
-          try {
-            game.deliverPacket(fromIndex, new Uint8Array(data));
-          } catch (err) {
-            fail(err);
-          }
-        });
-
-        let last = performance.now();
-        let fpsFrames = 0;
-        let fpsSince = last;
-        const frame = (now: number) => {
-          const dt = Math.min(now - last, MAX_FRAME_MS);
-          last = now;
-          try {
-            const { x, y, buttons } = input.readPointerFrame();
-            game.setInput(input.mask);
-            game.setPointer(x, y, buttons);
-            game.update(dt);
-            if (game.shouldExit()) {
-              onExit();
-              return;
-            }
-            game.render();
-          } catch (err) {
-            fail(err); // Wasm trap: stop the loop instead of spamming errors
+        return loadGame(manifestUrl, {
+          canvas,
+          send: (bytes) => mesh?.broadcast(bytes),
+          playSound: (id, param) => sound.play(id, param),
+          sendReliable: sendReliableToIndex,
+          onSave: saveSnapshot,
+          onProgress: (stage) => useRoomStore.getState().reportProgress(stage),
+        }).then((game) => {
+          if (disposed) {
+            game.dispose();
             return;
           }
-          fpsFrames++;
-          if (now - fpsSince >= FPS_SAMPLE_MS) {
-            onFps(Math.round((fpsFrames * 1000) / (now - fpsSince)));
-            fpsFrames = 0;
-            fpsSince = now;
-          }
+          activeGame = game;
+          input.setLogicalSize(logicalW, logicalH);
+          game.init(localIndex, players.length, seed, players.map((p) => p.username));
+          game.setProgress(progress);
+
+          mesh?.setMessageHandler((peerId, data) => {
+            const fromIndex = indexByPeer.get(peerId);
+            if (fromIndex === undefined) return;
+            try {
+              game.deliverMessage(fromIndex, new Uint8Array(data));
+            } catch (err) {
+              fail(err);
+            }
+          });
+
+          mesh?.setPacketHandler((peerId, data) => {
+            const fromIndex = indexByPeer.get(peerId);
+            if (fromIndex === undefined) return;
+            try {
+              game.deliverPacket(fromIndex, new Uint8Array(data));
+            } catch (err) {
+              fail(err);
+            }
+          });
+
+          let last = performance.now();
+          let fpsFrames = 0;
+          let fpsSince = last;
+          const frame = (now: number) => {
+            const dt = Math.min(now - last, MAX_FRAME_MS);
+            last = now;
+            try {
+              const { x, y, buttons } = input.readPointerFrame();
+              game.setInput(input.mask);
+              game.setPointer(x, y, buttons);
+              game.update(dt);
+              if (game.shouldExit()) {
+                onExit();
+                return;
+              }
+              game.render();
+            } catch (err) {
+              fail(err); // Wasm trap: stop the loop instead of spamming errors
+              return;
+            }
+            fpsFrames++;
+            if (now - fpsSince >= FPS_SAMPLE_MS) {
+              onFps(Math.round((fpsFrames * 1000) / (now - fpsSince)));
+              fpsFrames = 0;
+              fpsSince = now;
+            }
+            frameId = requestAnimationFrame(frame);
+          };
           frameId = requestAnimationFrame(frame);
-        };
-        frameId = requestAnimationFrame(frame);
-        setState('running');
-        canvas.focus();
+          setState('running');
+          canvas.focus();
+        });
       })
       .catch(fail);
 
@@ -401,21 +442,93 @@ function Stage({ gameId, manifestUrl, players, progress, selfPeerId, seed, aspec
     };
   }, [gameId, manifestUrl, players, progress, selfPeerId, seed, canvasRef, soundRef, onAspect, onFps, onExit, onMutedChange]);
 
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    if (!iframeSrc || !iframe) return;
+
+    const mesh = getPeerMesh();
+    const indexByPeer = new Map(players.map((p, i) => [p.peerId, i]));
+    const localIndex = indexByPeer.get(selfPeerId) ?? 0;
+
+    const bridge = createIframeBridge(iframe, {
+      init: {
+        gameId,
+        localIndex,
+        playerCount: players.length,
+        seed,
+        muted: soundRef.current?.muted ?? false,
+        players,
+      },
+      onSend: (bytes) => mesh?.broadcast(bytes),
+      onSendReliable: (toIndex, bytes) => {
+        if (toIndex < 0) {
+          mesh?.sendReliable(null, bytes);
+          return;
+        }
+        const peer = players[toIndex];
+        if (peer && peer.peerId !== selfPeerId) mesh?.sendReliable(peer.peerId, bytes);
+      },
+      onSave: (bytes) => {
+        void api
+          .putSave(gameId, 'autosave', toBase64(bytes), true)
+          .then(() => useToastStore.getState().push('Đã lưu tiến độ lên server'))
+          .catch(() => useToastStore.getState().push('Lưu game thất bại'));
+      },
+      onFps,
+      onReady: () => {
+        setState('running');
+        iframe.focus();
+      },
+      onExit,
+    });
+    bridgeRef.current = bridge;
+
+    mesh?.setMessageHandler((peerId, data) => {
+      const fromIndex = indexByPeer.get(peerId);
+      if (fromIndex !== undefined) bridge.deliverMessage(fromIndex, new Uint8Array(data));
+    });
+    mesh?.setPacketHandler((peerId, data) => {
+      const fromIndex = indexByPeer.get(peerId);
+      if (fromIndex !== undefined) bridge.deliverPacket(fromIndex, new Uint8Array(data));
+    });
+
+    return () => {
+      bridge.dispose();
+      bridgeRef.current = null;
+      mesh?.setPacketHandler(null);
+      mesh?.setMessageHandler(null);
+    };
+  }, [iframeSrc, gameId, players, selfPeerId, seed, soundRef, iframeRef, onFps, onExit]);
+
   const pad = `${STAGE_PAD_REM * 2}rem`;
+  const frameStyle = {
+    width: `min(100vw - ${pad}, (100dvh - ${pad}) * ${aspect})`,
+    aspectRatio: String(aspect),
+  };
+
   return (
     <div className="relative overflow-hidden rounded-2xl bg-black shadow-[0_0_60px_rgb(0_0_0/0.6)] ring-1 ring-white/10">
-      <canvas
-        ref={canvasRef}
-        tabIndex={0}
-        aria-label="Màn hình game"
-        className="block h-auto outline-none"
-        style={{
-          width: `min(100vw - ${pad}, (100dvh - ${pad}) * ${aspect})`,
-          aspectRatio: String(aspect),
-        }}
-      />
+      {iframeSrc ? (
+        <iframe
+          ref={iframeRef}
+          src={iframeSrc}
+          title={gameId}
+          tabIndex={0}
+          sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
+          className="block border-0 outline-none"
+          style={frameStyle}
+        />
+      ) : (
+        <canvas
+          ref={canvasRef}
+          tabIndex={0}
+          aria-label="Màn hình game"
+          className="block h-auto outline-none"
+          style={frameStyle}
+        />
+      )}
       {state === 'loading' && (
-        <div className="absolute inset-0 flex items-center justify-center gap-2 text-white/80">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-white/80">
           <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" strokeWidth={STROKE} /> Đang tải game…
         </div>
       )}
@@ -450,6 +563,7 @@ export function GameArena() {
 
   const arenaRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const soundRef = useRef<SoundBoard | null>(null);
   const { full, toggle: toggleFullscreen, supported: fullscreenSupported } = useFullscreen(arenaRef);
   const active = useActivity(arenaRef);
@@ -471,7 +585,7 @@ export function GameArena() {
     disconnectedNames.length,
   );
 
-  const focusCanvas = () => canvasRef.current?.focus();
+  const focusCanvas = () => (iframeRef.current ?? canvasRef.current)?.focus();
   const exitToHub = useCallback(() => leaveRoom(), [leaveRoom]);
   const toggleMute = () => {
     const sound = soundRef.current;
@@ -516,12 +630,14 @@ export function GameArena() {
         selfPeerId={selfPeerId}
         seed={game.seed}
         aspect={aspect}
+        muted={muted}
         onAspect={setAspect}
         onFps={setFps}
         onExit={exitToHub}
         soundRef={soundRef}
         onMutedChange={setMuted}
         canvasRef={canvasRef}
+        iframeRef={iframeRef}
       />
 
       {/* Top-left: leave + title + rematch */}

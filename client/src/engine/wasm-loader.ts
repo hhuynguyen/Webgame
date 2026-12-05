@@ -47,13 +47,17 @@ const MAX_ASSETS = 64;
 const MAX_BACKING_WIDTH = 2880;
 const SVG_RASTER_SCALE = 3;
 
+export type GameRuntime = 'wasm' | 'iframe';
+
 export interface GameManifest {
   abi: number;
+  runtime: GameRuntime;
   id: string;
   name: string;
   version: string;
   description: string;
   wasm: string;
+  entry?: string;
   canvas: { width: number; height: number };
   maxPlayers: number;
   /** Image files relative to game.json, preloaded before init; draw_image ids are indexes. */
@@ -107,13 +111,17 @@ function positiveInt(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
 }
 
+function isSafeRelativePath(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && !value.includes('..') && !/^[a-z]+:/i.test(value);
+}
+
 function parseAssets(value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > MAX_ASSETS) {
     throw new Error(`game.json: "assets" must be an array of at most ${MAX_ASSETS} paths`);
   }
   return value.map((item: unknown) => {
-    if (typeof item !== 'string' || item.includes('..') || /^[a-z]+:/i.test(item)) {
+    if (!isSafeRelativePath(item)) {
       throw new Error('game.json: "assets" entries must be relative paths inside the game folder');
     }
     return item;
@@ -122,21 +130,36 @@ function parseAssets(value: unknown): string[] {
 
 function parseManifest(value: unknown): GameManifest {
   if (!isRecord(value)) throw new Error('game.json: not an object');
-  const { abi, id, name, version, description, wasm, canvas, maxPlayers, assets } = value;
+  const { abi, runtime: rawRuntime, id, name, version, description, wasm, entry, canvas, maxPlayers, assets } = value;
   if (abi !== ABI_VERSION) throw new Error(`game.json: unsupported abi ${String(abi)}, expected ${ABI_VERSION}`);
-  if (typeof id !== 'string' || typeof name !== 'string' || typeof wasm !== 'string') {
-    throw new Error('game.json: "id", "name" and "wasm" are required strings');
+  const runtime: GameRuntime = rawRuntime === undefined || rawRuntime === 'wasm'
+    ? 'wasm'
+    : rawRuntime === 'iframe'
+      ? 'iframe'
+      : (() => {
+          throw new Error(`game.json: unsupported runtime ${String(rawRuntime)}`);
+        })();
+  if (typeof id !== 'string' || typeof name !== 'string') {
+    throw new Error('game.json: "id" and "name" are required strings');
+  }
+  if (runtime === 'wasm' && typeof wasm !== 'string') {
+    throw new Error('game.json: "wasm" is required for wasm runtime');
+  }
+  if (runtime === 'iframe' && !isSafeRelativePath(entry)) {
+    throw new Error('game.json: "entry" must be a relative path for iframe runtime');
   }
   const width = isRecord(canvas) ? positiveInt(canvas.width) : null;
   const height = isRecord(canvas) ? positiveInt(canvas.height) : null;
   if (!width || !height) throw new Error('game.json: "canvas.width/height" must be positive integers');
   return {
     abi,
+    runtime,
     id,
     name,
     version: typeof version === 'string' ? version : '0.0.0',
     description: typeof description === 'string' ? description : '',
-    wasm,
+    wasm: typeof wasm === 'string' ? wasm : '',
+    entry: typeof entry === 'string' ? entry : undefined,
     canvas: { width, height },
     maxPlayers: positiveInt(maxPlayers) ?? 8,
     assets: parseAssets(assets),
@@ -250,6 +273,9 @@ export async function fetchManifest(manifestUrl: string): Promise<GameManifest> 
 export async function loadGame(manifestUrl: string, host: GameHost): Promise<GameInstance> {
   const manifestAbsUrl = new URL(manifestUrl, location.href);
   const manifest = await fetchManifest(manifestAbsUrl.href);
+  if (manifest.runtime !== 'wasm') {
+    throw new Error(`Manifest runtime "${manifest.runtime}" cannot be started with loadGame()`);
+  }
   const wasmUrl = new URL(manifest.wasm, manifestAbsUrl).href;
   const images: GameImage[] = await Promise.all(
     manifest.assets.map((asset) => loadImage(new URL(asset, manifestAbsUrl).href)),

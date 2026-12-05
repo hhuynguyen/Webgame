@@ -1,0 +1,40 @@
+{
+  "abi": 1,
+  "runtime": "iframe",
+  "entry": "index.html",
+  "id": "red-alert",
+  "name": "Red Alert (Nguyên bản)",
+  "version": "1.0.0",
+  "description": "Command & Conquer: Red Alert nguyên bản biên dịch Emscripten + WebAssembly, hỗ trợ nạp file .MIX cục bộ qua IndexedDB và cầu nối mạng P2P/Relay.",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "maxPlayers": 4,
+  "thumbnail": "assets/thumbnail.svg",
+  "tags": [
+    "RTS",
+    "Classic",
+    "Emscripten"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "Left Click"
+      ],
+      "label": "Chọn quân & công trình"
+    },
+    {
+      "keys": [
+        "Right Click"
+      ],
+      "label": "Di chuyển / Tấn công / Bỏ chọn"
+    },
+    {
+      "keys": [
+        "Mouse Edge"
+      ],
+      "label": "Cuộn bản đồ"
+    }
+  ]
+}

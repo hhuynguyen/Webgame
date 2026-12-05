@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Command &amp; Conquer: Red Alert (Emscripten)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #3b0a0a 0%, #09090b 65%);
+      color: #f4f4f5;
+    }
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #canvas {
+      width: 100%;
+      height: 100%;
+      display: none;
+      background: #000;
+      outline: none;
+    }
+    #launcher {
+      width: min(760px, 92vw);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+      border-radius: 16px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(12, 12, 16, 0.92);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      letter-spacing: 0.04em;
+      color: #fecaca;
+    }
+    .sub {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: #a1a1aa;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 13px;
+    }
+    .card strong { display: block; margin-bottom: 4px; color: #e4e4e7; }
+    .ok { color: #4ade80; font-weight: 600; }
+    .warn { color: #fbbf24; font-weight: 600; }
+    .bad { color: #f87171; font-weight: 600; }
+    .drop {
+      border: 2px dashed rgba(239, 68, 68, 0.45);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 16px;
+      background: rgba(127, 29, 29, 0.14);
+      transition: border-color 0.2s, background 0.2s;
+      cursor: pointer;
+    }
+    .drop.over {
+      border-color: #f87171;
+      background: rgba(220, 38, 38, 0.22);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    button, .file-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #27272a;
+    }
+    button.primary {
+      background: #dc2626;
+      border-color: #f87171;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #fde68a;
+    }
+    #log {
+      margin-top: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #a1a1aa;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+    <section id="launcher">
+      <h1>COMMAND &amp; CONQUER: RED ALERT</h1>
+      <p class="sub">Khung chạy Emscripten Wasm tích hợp WebGame Hub (hỗ trợ lưu file .MIX cục bộ trong IndexedDB).</p>
+
+      <div class="grid">
+        <div class="card">
+          <strong>Engine WebAssembly</strong>
+          <span id="engine-status" class="warn">Đang kiểm tra ra.js &amp; ra.wasm…</span>
+        </div>
+        <div class="card">
+          <strong>Kho dữ liệu (.MIX)</strong>
+          <span id="mix-status" class="warn">Đang đọc IndexedDB…</span>
+        </div>
+        <div class="card">
+          <strong>Phòng Hub P2P / Relay</strong>
+          <span id="hub-status" class="warn">Đang kết nối…</span>
+        </div>
+      </div>
+
+      <label id="drop-zone" class="drop">
+        <div><strong>Kéo thả các file <code>.MIX</code> vào đây hoặc bấm để chọn</strong></div>
+        <div class="sub" style="margin:6px 0 0">Ví dụ: <code>MAIN.MIX</code>, <code>REDALERT.MIX</code>, <code>CONQUER.MIX</code>, <code>ALLIES.MIX</code>, <code>RUSSIAN.MIX</code>… Trình duyệt lưu 1 lần cho các ván sau.</div>
+        <input id="mix-input" type="file" multiple accept=".mix,.MIX,.ini,.INI" hidden />
+      </label>
+
+      <div class="actions">
+        <button id="btn-launch" class="primary" disabled>Khởi chạy Red Alert</button>
+        <button id="btn-clear" type="button">Xóa cache .MIX</button>
+      </div>
+
+      <div id="log"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const PROTOCOL = 'webgame-iframe-v1';
+      const DB_NAME = 'red-alert-mix-db';
+      const STORE = 'files';
+
+      const engineStatus = document.getElementById('engine-status');
+      const mixStatus = document.getElementById('mix-status');
+      const hubStatus = document.getElementById('hub-status');
+      const dropZone = document.getElementById('drop-zone');
+      const mixInput = document.getElementById('mix-input');
+      const btnLaunch = document.getElementById('btn-launch');
+      const btnClear = document.getElementById('btn-clear');
+      const canvas = document.getElementById('canvas');
+      const launcher = document.getElementById('launcher');
+      const logEl = document.getElementById('log');
+
+      let engineReady = false;
+      let cachedFiles = new Map();
+      let muted = false;
+
+      const appendLog = (line) => {
+        logEl.textContent += (logEl.textContent ? '\n' : '') + line;
+      };
+
+      // Bridge API exposed on window.WebGameHub for Emscripten EM_JS multiplayer/audio hooks
+      const listeners = { packet: [], message: [], mute: [], init: [] };
+      const postHub = (type, payload = {}) => {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ protocol: PROTOCOL, type, ...payload }, window.location.origin);
+        }
+      };
+
+      const hub = {
+        localIndex: 0,
+        playerCount: 1,
+        seed: 0,
+        players: [],
+        muted: false,
+        send(bytes) {
+          const copy = bytes instanceof Uint8Array ? new Uint8Array(bytes) : new Uint8Array(bytes);
+          postHub('send', { bytes: copy });
+        },
+        sendReliable(toIndex, bytes) {
+          const copy = bytes instanceof Uint8Array ? new Uint8Array(bytes) : new Uint8Array(bytes);
+          postHub('send_reliable', { toIndex, bytes: copy });
+        },
+        save(bytes) {
+          const copy = bytes instanceof Uint8Array ? new Uint8Array(bytes) : new Uint8Array(bytes);
+          postHub('save', { bytes: copy });
+        },
+        reportFps(fps) {
+          postHub('fps', { fps });
+        },
+        exit() {
+          postHub('exit');
+        },
+        onPacket(fn) { listeners.packet.push(fn); },
+        onMessage(fn) { listeners.message.push(fn); },
+        onMute(fn) { listeners.mute.push(fn); },
+        onInit(fn) { listeners.init.push(fn); },
+      };
+      window.WebGameHub = hub;
+
+      window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin || event.source !== window.parent) return;
+        const d = event.data;
+        if (!d || d.protocol !== PROTOCOL) return;
+        if (d.type === 'init') {
+          hub.localIndex = d.localIndex;
+          hub.playerCount = d.playerCount;
+          hub.seed = d.seed;
+          hub.players = d.players || [];
+          hub.muted = !!d.muted;
+          muted = hub.muted;
+          hubStatus.textContent = `Đã nối Hub (Ghế ${hub.localIndex + 1}/${hub.playerCount})`;
+          hubStatus.className = 'ok';
+          listeners.init.forEach((fn) => fn(d));
+        } else if (d.type === 'packet') {
+          listeners.packet.forEach((fn) => fn(d.fromIndex, d.bytes));
+        } else if (d.type === 'message') {
+          listeners.message.forEach((fn) => fn(d.fromIndex, d.bytes));
+        } else if (d.type === 'muted') {
+          muted = !!d.muted;
+          hub.muted = muted;
+          listeners.mute.forEach((fn) => fn(muted));
+        }
+      });
+
+      // IndexedDB helper for caching Red Alert .MIX files locally
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function loadCachedFiles() {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readonly');
+          const store = tx.objectStore(STORE);
+          const map = new Map();
+          const curReq = store.openCursor();
+          curReq.onsuccess = (e) => {
+            const cur = e.target.result;
+            if (cur) {
+              map.set(String(cur.key), new Uint8Array(cur.value));
+              cur.continue();
+            } else {
+              resolve(map);
+            }
+          };
+          curReq.onerror = () => reject(curReq.error);
+        });
+      }
+
+      async function saveFiles(fileList) {
+        const db = await openDb();
+        for (const file of fileList) {
+          const buf = await file.arrayBuffer();
+          const name = file.name.toUpperCase();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, 'readwrite');
+            tx.objectStore(STORE).put(buf, name);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+          cachedFiles.set(name, new Uint8Array(buf));
+        }
+        refreshUi();
+      }
+
+      async function clearCachedFiles() {
+        const db = await openDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).clear();
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+        cachedFiles.clear();
+        refreshUi();
+      }
+
+      async function checkEngine() {
+        try {
+          const [jsRes, wasmRes] = await Promise.all([
+            fetch('./ra.js', { method: 'HEAD' }),
+            fetch('./ra.wasm', { method: 'HEAD' }),
+          ]);
+          engineReady = jsRes.ok && wasmRes.ok;
+          if (engineReady) {
+            engineStatus.textContent = 'Sẵn sàng (ra.js + ra.wasm)';
+            engineStatus.className = 'ok';
+          } else {
+            engineStatus.textContent = 'Chưa có ra.js / ra.wasm (xem BUILD_RA.md)';
+            engineStatus.className = 'bad';
+            appendLog('Chưa tìm thấy games/red-alert/ra.js và ra.wasm. Làm theo hướng dẫn trong BUILD_RA.md để build từ nguồn Emscripten rồi chép vào thư mục games/red-alert/.');
+          }
+        } catch {
+          engineStatus.textContent = 'Không kiểm tra được ra.js / ra.wasm';
+          engineStatus.className = 'bad';
+        }
+        refreshUi();
+      }
+
+      function refreshUi() {
+        const count = cachedFiles.size;
+        if (count > 0) {
+          mixStatus.textContent = `Đã lưu ${count} file (${Array.from(cachedFiles.keys()).join(', ')})`;
+          mixStatus.className = 'ok';
+        } else {
+          mixStatus.textContent = 'Chưa có file .MIX nào';
+          mixStatus.className = 'warn';
+        }
+        btnLaunch.disabled = !engineReady;
+      }
+
+      function launchEngine() {
+        if (!engineReady) return;
+        launcher.style.display = 'none';
+        canvas.style.display = 'block';
+        canvas.focus();
+
+        window.Module = {
+          canvas,
+          preRun: [() => {
+            if (typeof window.FS === 'undefined') return;
+            for (const [name, bytes] of cachedFiles.entries()) {
+              window.FS.writeFile('/' + name, bytes);
+              window.FS.writeFile('/' + name.toLowerCase(), bytes);
+            }
+          }],
+          locateFile: (path) => './' + path,
+          print: (text) => console.log('[RA]', text),
+          printErr: (text) => console.warn('[RA]', text),
+        };
+
+        const script = document.createElement('script');
+        script.src = './ra.js';
+        script.async = true;
+        document.body.appendChild(script);
+      }
+
+      mixInput.addEventListener('change', (e) => {
+        if (e.target.files?.length) void saveFiles(e.target.files);
+      });
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('over');
+      });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('over');
+        if (e.dataTransfer?.files?.length) void saveFiles(e.dataTransfer.files);
+      });
+      btnClear.addEventListener('click', () => { void clearCachedFiles(); });
+      btnLaunch.addEventListener('click', launchEngine);
+
+      // Handshake with parent WebGame Hub immediately
+      postHub('ready');
+      void loadCachedFiles().then((m) => { cachedFiles = m; refreshUi(); });
+      void checkEngine();
+    })();
+  </script>
+</body>
+</html>

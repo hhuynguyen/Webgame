@@ -103,6 +103,10 @@ Input mask bits: `1` up (W/↑), `2` down (S/↓), `4` left (A/←), `8` right (
 `fromIndex` is assigned by the host from the sender's connection, not from packet contents,
 so a peer cannot impersonate another player.
 
+## `runtime: "iframe"` (optional, for Emscripten / HTML5 games)
+
+Games compiled with Emscripten (or standalone HTML5/WebGL canvases) can set `"runtime": "iframe"` and `"entry": "index.html"` in `game.json` instead of `"wasm"`. `GameArena` mounts the relative `entry` inside a sandboxed same-origin `<iframe>` and relays `webgame-iframe-v1` `postMessage` frames (`ready`, `init`, `send`, `send_reliable`, `save`, `fps`, `muted`, `exit`) between the iframe and `PeerMesh`. `npm run build -w games` skips folders without `assembly/index.ts` or `game.wat`.
+
 ## Tests
 
 `npm test -w games` runs headless logic tests against each built `game.wasm`, using its
