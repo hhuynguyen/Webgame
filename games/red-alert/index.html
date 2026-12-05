@@ -58,7 +58,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .card {
       padding: 12px 14px;
@@ -71,10 +71,33 @@
     .ok { color: #4ade80; font-weight: 600; }
     .warn { color: #fbbf24; font-weight: 600; }
     .bad { color: #f87171; font-weight: 600; }
+    .progress-wrap {
+      display: none;
+      margin-bottom: 16px;
+    }
+    .progress-label {
+      font-size: 12px;
+      color: #e4e4e7;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .progress-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #dc2626, #f59e0b);
+      transition: width 0.2s ease;
+    }
     .drop {
       border: 2px dashed rgba(239, 68, 68, 0.45);
       border-radius: 12px;
-      padding: 20px;
+      padding: 18px;
       text-align: center;
       margin-bottom: 16px;
       background: rgba(127, 29, 29, 0.14);
@@ -91,7 +114,7 @@
       gap: 10px;
       align-items: center;
     }
-    button, .file-btn {
+    button {
       appearance: none;
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 8px;
@@ -129,7 +152,7 @@
     <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
     <section id="launcher">
       <h1>COMMAND &amp; CONQUER: RED ALERT</h1>
-      <p class="sub">Khung chạy Emscripten Wasm tích hợp WebGame Hub (hỗ trợ lưu file .MIX cục bộ trong IndexedDB).</p>
+      <p class="sub">Tự động tải dữ liệu game từ server (lưu cache IndexedDB 1 lần duy nhất cho các ván sau).</p>
 
       <div class="grid">
         <div class="card">
@@ -138,7 +161,7 @@
         </div>
         <div class="card">
           <strong>Kho dữ liệu (.MIX)</strong>
-          <span id="mix-status" class="warn">Đang đọc IndexedDB…</span>
+          <span id="mix-status" class="warn">Đang kiểm tra dữ liệu…</span>
         </div>
         <div class="card">
           <strong>Phòng Hub P2P / Relay</strong>
@@ -146,15 +169,24 @@
         </div>
       </div>
 
-      <label id="drop-zone" class="drop">
-        <div><strong>Kéo thả các file <code>.MIX</code> vào đây hoặc bấm để chọn</strong></div>
-        <div class="sub" style="margin:6px 0 0">Ví dụ: <code>MAIN.MIX</code>, <code>REDALERT.MIX</code>, <code>CONQUER.MIX</code>, <code>ALLIES.MIX</code>, <code>RUSSIAN.MIX</code>… Trình duyệt lưu 1 lần cho các ván sau.</div>
-        <input id="mix-input" type="file" multiple accept=".mix,.MIX,.ini,.INI" hidden />
-      </label>
+      <div id="progress-wrap" class="progress-wrap">
+        <div class="progress-label">
+          <span id="progress-text">Đang tải dữ liệu…</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+      </div>
 
-      <div class="actions">
-        <button id="btn-launch" class="primary" disabled>Khởi chạy Red Alert</button>
-        <button id="btn-clear" type="button">Xóa cache .MIX</button>
+      <div id="manual-box" style="display:none">
+        <label id="drop-zone" class="drop">
+          <div><strong>Chưa có gói .MIX trên server — Kéo thả các file <code>.MIX</code> vào đây để chơi</strong></div>
+          <div class="sub" style="margin:6px 0 0">Ví dụ: <code>MAIN.MIX</code>, <code>REDALERT.MIX</code>, <code>CONQUER.MIX</code>, <code>ALLIES.MIX</code>, <code>RUSSIAN.MIX</code>…</div>
+          <input id="mix-input" type="file" multiple accept=".mix,.MIX,.ini,.INI" hidden />
+        </label>
+        <div class="actions">
+          <button id="btn-launch" class="primary" disabled>Khởi chạy Red Alert</button>
+          <button id="btn-clear" type="button">Xóa cache .MIX</button>
+        </div>
       </div>
 
       <div id="log"></div>
@@ -170,6 +202,11 @@
       const engineStatus = document.getElementById('engine-status');
       const mixStatus = document.getElementById('mix-status');
       const hubStatus = document.getElementById('hub-status');
+      const progressWrap = document.getElementById('progress-wrap');
+      const progressText = document.getElementById('progress-text');
+      const progressPct = document.getElementById('progress-pct');
+      const progressFill = document.getElementById('progress-fill');
+      const manualBox = document.getElementById('manual-box');
       const dropZone = document.getElementById('drop-zone');
       const mixInput = document.getElementById('mix-input');
       const btnLaunch = document.getElementById('btn-launch');
@@ -179,11 +216,19 @@
       const logEl = document.getElementById('log');
 
       let engineReady = false;
+      let launched = false;
       let cachedFiles = new Map();
-      let muted = false;
 
       const appendLog = (line) => {
         logEl.textContent += (logEl.textContent ? '\n' : '') + line;
+      };
+
+      const setProgress = (label, pct) => {
+        progressWrap.style.display = 'block';
+        progressText.textContent = label;
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        progressPct.textContent = `${clamped}%`;
+        progressFill.style.width = `${clamped}%`;
       };
 
       // Bridge API exposed on window.WebGameHub for Emscripten EM_JS multiplayer/audio hooks
@@ -235,7 +280,6 @@
           hub.seed = d.seed;
           hub.players = d.players || [];
           hub.muted = !!d.muted;
-          muted = hub.muted;
           hubStatus.textContent = `Đã nối Hub (Ghế ${hub.localIndex + 1}/${hub.playerCount})`;
           hubStatus.className = 'ok';
           listeners.init.forEach((fn) => fn(d));
@@ -244,13 +288,11 @@
         } else if (d.type === 'message') {
           listeners.message.forEach((fn) => fn(d.fromIndex, d.bytes));
         } else if (d.type === 'muted') {
-          muted = !!d.muted;
-          hub.muted = muted;
-          listeners.mute.forEach((fn) => fn(muted));
+          hub.muted = !!d.muted;
+          listeners.mute.forEach((fn) => fn(hub.muted));
         }
       });
 
-      // IndexedDB helper for caching Red Alert .MIX files locally
       function openDb() {
         return new Promise((resolve, reject) => {
           const req = indexedDB.open(DB_NAME, 1);
@@ -264,9 +306,8 @@
         const db = await openDb();
         return new Promise((resolve, reject) => {
           const tx = db.transaction(STORE, 'readonly');
-          const store = tx.objectStore(STORE);
           const map = new Map();
-          const curReq = store.openCursor();
+          const curReq = tx.objectStore(STORE).openCursor();
           curReq.onsuccess = (e) => {
             const cur = e.target.result;
             if (cur) {
@@ -280,20 +321,24 @@
         });
       }
 
-      async function saveFiles(fileList) {
+      async function putFileInDb(name, buffer) {
+        const upper = name.toUpperCase();
         const db = await openDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).put(buffer, upper);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+        cachedFiles.set(upper, new Uint8Array(buffer));
+      }
+
+      async function saveUploadedFiles(fileList) {
         for (const file of fileList) {
-          const buf = await file.arrayBuffer();
-          const name = file.name.toUpperCase();
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(STORE, 'readwrite');
-            tx.objectStore(STORE).put(buf, name);
-            tx.oncomplete = resolve;
-            tx.onerror = () => reject(tx.error);
-          });
-          cachedFiles.set(name, new Uint8Array(buf));
+          await putFileInDb(file.name, await file.arrayBuffer());
         }
         refreshUi();
+        if (engineReady && cachedFiles.size > 0) launchEngine();
       }
 
       async function clearCachedFiles() {
@@ -308,42 +353,53 @@
         refreshUi();
       }
 
-      async function checkEngine() {
+      async function fetchServerData() {
+        let manifestRes;
         try {
-          const [jsRes, wasmRes] = await Promise.all([
-            fetch('./ra.js', { method: 'HEAD' }),
-            fetch('./ra.wasm', { method: 'HEAD' }),
-          ]);
-          engineReady = jsRes.ok && wasmRes.ok;
-          if (engineReady) {
-            engineStatus.textContent = 'Sẵn sàng (ra.js + ra.wasm)';
-            engineStatus.className = 'ok';
-          } else {
-            engineStatus.textContent = 'Chưa có ra.js / ra.wasm (xem BUILD_RA.md)';
-            engineStatus.className = 'bad';
-            appendLog('Chưa tìm thấy games/red-alert/ra.js và ra.wasm. Làm theo hướng dẫn trong BUILD_RA.md để build từ nguồn Emscripten rồi chép vào thư mục games/red-alert/.');
-          }
+          manifestRes = await fetch('./data/manifest.json', { cache: 'no-store' });
         } catch {
-          engineStatus.textContent = 'Không kiểm tra được ra.js / ra.wasm';
-          engineStatus.className = 'bad';
+          return false;
         }
+        if (!manifestRes.ok) return false;
+        const json = await manifestRes.json();
+        const list = Array.isArray(json) ? json : (Array.isArray(json?.files) ? json.files : []);
+        const cleanNames = list.filter((f) => typeof f === 'string' && f.length > 0 && !f.includes('..') && !f.includes('/'));
+        if (cleanNames.length === 0) return false;
+
+        const missing = cleanNames.filter((name) => !cachedFiles.has(name.toUpperCase()));
+        if (missing.length === 0) {
+          setProgress('Dữ liệu từ cache sẵn sàng', 100);
+          return true;
+        }
+
+        for (let i = 0; i < missing.length; i++) {
+          const name = missing[i];
+          setProgress(`Đang tải ${name} (${i + 1}/${missing.length})…`, (i / missing.length) * 100);
+          const res = await fetch(`./data/${encodeURIComponent(name)}`);
+          if (!res.ok) throw new Error(`Không tải được ./data/${name} (HTTP ${res.status})`);
+          const buf = await res.arrayBuffer();
+          await putFileInDb(name, buf);
+        }
+        setProgress('Tải dữ liệu hoàn tất!', 100);
         refreshUi();
+        return true;
       }
 
       function refreshUi() {
         const count = cachedFiles.size;
         if (count > 0) {
-          mixStatus.textContent = `Đã lưu ${count} file (${Array.from(cachedFiles.keys()).join(', ')})`;
+          mixStatus.textContent = `Sẵn sàng (${count} file đã cache)`;
           mixStatus.className = 'ok';
         } else {
-          mixStatus.textContent = 'Chưa có file .MIX nào';
+          mixStatus.textContent = 'Chưa có file .MIX';
           mixStatus.className = 'warn';
         }
         btnLaunch.disabled = !engineReady;
       }
 
       function launchEngine() {
-        if (!engineReady) return;
+        if (!engineReady || launched) return;
+        launched = true;
         launcher.style.display = 'none';
         canvas.style.display = 'block';
         canvas.focus();
@@ -368,8 +424,51 @@
         document.body.appendChild(script);
       }
 
+      async function boot() {
+        postHub('ready');
+        try {
+          cachedFiles = await loadCachedFiles();
+        } catch (err) {
+          appendLog('Lỗi IndexedDB: ' + err.message);
+        }
+
+        try {
+          const [jsRes, wasmRes] = await Promise.all([
+            fetch('./ra.js', { method: 'HEAD' }),
+            fetch('./ra.wasm', { method: 'HEAD' }),
+          ]);
+          engineReady = jsRes.ok && wasmRes.ok;
+          if (engineReady) {
+            engineStatus.textContent = 'Sẵn sàng (ra.js + ra.wasm)';
+            engineStatus.className = 'ok';
+          } else {
+            engineStatus.textContent = 'Chưa có ra.js / ra.wasm (xem BUILD_RA.md)';
+            engineStatus.className = 'bad';
+            manualBox.style.display = 'block';
+          }
+        } catch {
+          engineStatus.textContent = 'Không kiểm tra được ra.js / ra.wasm';
+          engineStatus.className = 'bad';
+          manualBox.style.display = 'block';
+        }
+
+        try {
+          const hasServerMix = await fetchServerData();
+          refreshUi();
+          if (engineReady && (hasServerMix || cachedFiles.size > 0)) {
+            launchEngine();
+            return;
+          }
+          manualBox.style.display = 'block';
+        } catch (err) {
+          appendLog('Lỗi tải dữ liệu từ server: ' + (err?.message || String(err)));
+          manualBox.style.display = 'block';
+          refreshUi();
+        }
+      }
+
       mixInput.addEventListener('change', (e) => {
-        if (e.target.files?.length) void saveFiles(e.target.files);
+        if (e.target.files?.length) void saveUploadedFiles(e.target.files);
       });
       dropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -379,15 +478,12 @@
       dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
         dropZone.classList.remove('over');
-        if (e.dataTransfer?.files?.length) void saveFiles(e.dataTransfer.files);
+        if (e.dataTransfer?.files?.length) void saveUploadedFiles(e.dataTransfer.files);
       });
       btnClear.addEventListener('click', () => { void clearCachedFiles(); });
       btnLaunch.addEventListener('click', launchEngine);
 
-      // Handshake with parent WebGame Hub immediately
-      postHub('ready');
-      void loadCachedFiles().then((m) => { cachedFiles = m; refreshUi(); });
-      void checkEngine();
+      void boot();
     })();
   </script>
 </body>

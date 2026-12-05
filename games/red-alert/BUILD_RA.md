@@ -43,14 +43,23 @@ Kiểm tra các cờ link quan trọng khi tạo output (`ra.js` + `ra.wasm`):
 - `-sEXPORTED_RUNTIME_METHODS=['FS']`
 - **Không** bật `-pthread` (nếu không bật `pthread`, server không cần header `COOP/COEP`).
 
-## Bước 4: Đưa vào WebGame Hub
+## Bước 4: Đưa Engine & dữ liệu `.MIX` lên Server
 
-1. Đổi tên hoặc xuất đầu ra thành `ra.js` và `ra.wasm`, chép thẳng vào:
-   - `d:\WebGame\games\red-alert\ra.js`
-   - `d:\WebGame\games\red-alert\ra.wasm`
-   *(Nếu build có kèm gói tài nguyên đóng gói sẵn `ra.data`, chép luôn `ra.data` vào cùng thư mục).*
-2. Khởi động lại server Node.js để quét `games/red-alert/game.json`.
-3. Mở game **Red Alert (Nguyên bản)** trên Hub -> kéo thả bộ file `.MIX` hợp lệ của bạn (`MAIN.MIX`, `REDALERT.MIX`, `CONQUER.MIX`, `ALLIES.MIX`, `RUSSIAN.MIX`...) 1 lần duy nhất -> bấm **Khởi chạy Red Alert**.
+1. Chép `ra.js` và `ra.wasm` vào `/home/huynghe/webgame/games/red-alert/`:
+   ```bash
+   cp ~/redalert-wasm/build-wasm/ra.js   /home/huynghe/webgame/games/red-alert/ra.js
+   cp ~/redalert-wasm/build-wasm/ra.wasm /home/huynghe/webgame/games/red-alert/ra.wasm
+   ```
+2. Đặt các file `.MIX` vào thư mục `/home/huynghe/webgame/games/red-alert/data/` và tạo `manifest.json` để trình duyệt **tự động tải & vào thẳng game** (người chơi không cần tự chọn file):
+   ```bash
+   mkdir -p /home/huynghe/webgame/games/red-alert/data
+   # Chép các file .MIX của bạn vào thư mục data/ trên, sau đó chạy lệnh tạo manifest.json:
+   python3 -c 'import json, os; d="/home/huynghe/webgame/games/red-alert/data"; files=sorted(f for f in os.listdir(d) if f.lower().endswith((".mix",".ini"))); json.dump(files, open(os.path.join(d,"manifest.json"),"w")); print("Added:", files)'
+   ```
+3. Build lại WebGame Hub & khởi động lại PM2:
+   ```bash
+   cd /home/huynghe/webgame && npm run build && pm2 restart webgame
+   ```
 
 ## Bước 5 (Tùy chọn): Nối Multiplayer C++ vào cầu `window.WebGameHub`
 
