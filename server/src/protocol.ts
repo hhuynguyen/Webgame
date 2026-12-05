@@ -63,6 +63,13 @@ export interface MeResponse {
   user: PublicUser;
 }
 
+/**
+ * `wasm`: Wasm ABI v1 plugin, played in hub rooms over P2P.
+ * `web`: external web client (e.g. a self-hosted game server) embedded in an iframe at `playUrl`;
+ * it has no hub rooms, multiplayer is handled by the embedded client itself.
+ */
+export type GameKind = 'wasm' | 'web';
+
 export interface GameInfo {
   id: string;
   name: string;
@@ -70,6 +77,9 @@ export interface GameInfo {
   manifestUrl: string;
   thumbnailUrl: string | null;
   maxPlayers: number;
+  kind: GameKind;
+  /** Only for `kind: 'web'`: absolute http(s) URL of the embedded client. */
+  playUrl: string | null;
 }
 
 export interface GamesResponse {

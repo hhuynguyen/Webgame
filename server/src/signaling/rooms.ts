@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { ICE_SERVERS } from '../config.js';
 import type {
+  GameKind,
   ClientMessage,
   RoomState,
   RoomSummary,
@@ -42,7 +43,7 @@ interface Room {
 }
 
 export interface SignalingOptions {
-  getGame(id: string): { maxPlayers: number } | undefined;
+  getGame(id: string): { maxPlayers: number; kind: GameKind } | undefined;
 }
 
 // ---------- Message parsing (untrusted input) ----------
@@ -301,6 +302,7 @@ export function attachSignaling(server: Server, options: SignalingOptions): WebS
       case 'create_room': {
         const game = options.getGame(message.gameId);
         if (!game) return send(client, { type: 'error', message: 'Unknown game' });
+        if (game.kind !== 'wasm') return send(client, { type: 'error', message: 'This game is played in its own web client' });
         if (rooms.size >= MAX_ROOMS) return send(client, { type: 'error', message: 'Server room limit reached' });
         leaveRoom(client);
         const name = message.name.trim().slice(0, ROOM_NAME_MAX) || `${client.username}'s room`;

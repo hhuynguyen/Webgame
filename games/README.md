@@ -124,3 +124,23 @@ Games compiled with Emscripten (or standalone HTML5/WebGL canvases) can set `"ru
   information in every MSG_STATE, seat-0 pointer play over the local loopback, turn timeouts,
   and soaks (solo vs 3 bots, 2/4/5/6 players over a bus that drops self-addressed messages).
 - `audition/test.mjs`: deterministic chart generation, timing windows, Perfect xN, Finish Move, P2P sync, malformed packet handling, full-song smoke & rematch.
+
+## Web games (`"kind": "web"`)
+
+Games that cannot run as an ABI v1 Wasm module (e.g. a native game with its own web client) can be
+listed with `"kind": "web"`. The hub shows them in the library with a **Chơi ngay** button that
+opens `url` full-window in a sandboxed iframe; they have no hub rooms and no `wasm`.
+
+```json
+{
+  "kind": "web",
+  "id": "crawl",
+  "name": "Dungeon Crawl Stone Soup",
+  "url": "http://localhost:8080/",
+  "thumbnail": "assets/thumbnail.svg"
+}
+```
+
+- `url` must be an absolute `http(s)` URL on a **different origin** from the hub.
+- `GAME_URL_<ID>` (id upper-cased, `-` → `_`) overrides it at server start, e.g. `GAME_URL_CRAWL`.
+- The backing service is deployed separately, see `services/` (e.g. `services/crawl-webtiles`).

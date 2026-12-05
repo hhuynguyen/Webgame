@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <radialGradient id="torch" cx="50%" cy="58%" r="60%">
+      <stop offset="0" stop-color="#f59e0b" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#7c2d12" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#0c0a09" stop-opacity="1"/>
+    </radialGradient>
+    <pattern id="bricks" width="64" height="32" patternUnits="userSpaceOnUse">
+      <rect width="64" height="32" fill="#1c1917"/>
+      <path d="M0 0H64M0 16H64M16 0V16M48 16V32" stroke="#292524" stroke-width="3"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="url(#bricks)"/>
+  <rect width="640" height="400" fill="url(#torch)"/>
+  <path d="M220 400V230a100 100 0 0 1 200 0V400Z" fill="#0c0a09" stroke="#57534e" stroke-width="8"/>
+  <g fill="#e7e5e4" font-family="monospace" font-weight="700" text-anchor="middle">
+    <text x="320" y="300" font-size="72" fill="#fbbf24">@</text>
+    <text x="262" y="360" font-size="34" fill="#f87171">g</text>
+    <text x="380" y="352" font-size="34" fill="#a3e635">o</text>
+    <text x="320" y="96" font-size="44" letter-spacing="6">DUNGEON CRAWL</text>
+    <text x="320" y="138" font-size="22" fill="#a8a29e" letter-spacing="10">STONE SOUP</text>
+  </g>
+</svg>

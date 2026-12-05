@@ -1,10 +1,11 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Activity, Crown, DoorOpen, Dumbbell, Plus, RefreshCw, Sparkles, Users, Zap } from 'lucide-react';
+import { Activity, Crown, DoorOpen, Dumbbell, Globe, Play, Plus, RefreshCw, Sparkles, Users, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { GameInfo, RoomSummary } from '../api/protocol';
 import { formatBytes, useGameMeta } from '../lib/gameMeta';
 import { useCatalogStore } from '../stores/catalogStore';
 import { useRoomStore } from '../stores/roomStore';
+import { useWebPlayStore } from '../stores/webPlayStore';
 
 const STROKE = 1.75;
 const PARTICLES = 14;
@@ -15,16 +16,24 @@ function GameBadges({ game }: { game: GameInfo }) {
   const meta = useGameMeta(game.manifestUrl);
   return (
     <div className="flex flex-wrap gap-1.5">
+      {game.kind === 'web' && (
+        <span className="badge" title="Chơi qua web client riêng của game">
+          <Globe aria-hidden="true" className="h-3 w-3 text-net-mid" strokeWidth={STROKE} />
+          Web
+        </span>
+      )}
       {meta.wasmBytes !== null && (
         <span className="badge font-mono" title="Kích thước Wasm">
           <Zap aria-hidden="true" className="h-3 w-3 text-net-mid" strokeWidth={STROKE} />
           {formatBytes(meta.wasmBytes)}
         </span>
       )}
-      <span className="badge font-mono" title={`Tối đa ${game.maxPlayers} người`}>
-        <Users aria-hidden="true" className="h-3 w-3" strokeWidth={STROKE} />
-        {game.maxPlayers}P
-      </span>
+      {game.kind === 'wasm' && (
+        <span className="badge font-mono" title={`Tối đa ${game.maxPlayers} người`}>
+          <Users aria-hidden="true" className="h-3 w-3" strokeWidth={STROKE} />
+          {game.maxPlayers}P
+        </span>
+      )}
       {meta.tags.map((tag) => (
         <span key={tag} className="badge">
           {tag}
@@ -53,7 +62,25 @@ interface ActionsProps {
   size?: 'md' | 'lg';
 }
 
+function WebGameActions({ game, size = 'md' }: Omit<ActionsProps, 'online'>) {
+  const open = useWebPlayStore((s) => s.open);
+  return (
+    <button
+      type="button"
+      onClick={() => open(game)}
+      className={`btn-primary ${size === 'lg' ? 'px-6 py-3 text-base' : 'w-full'}`}
+    >
+      <Play aria-hidden="true" className="h-4 w-4" strokeWidth={STROKE} /> Chơi ngay
+    </button>
+  );
+}
+
 function GameActions({ game, online, size = 'md' }: ActionsProps) {
+  if (game.kind === 'web') return <WebGameActions game={game} size={size} />;
+  return <RoomGameActions game={game} online={online} size={size} />;
+}
+
+function RoomGameActions({ game, online, size = 'md' }: ActionsProps) {
   const createRoom = useRoomStore((s) => s.createRoom);
   const practice = useRoomStore((s) => s.practice);
   return (
@@ -331,6 +358,7 @@ export function GameGrid() {
   }, [loadGames]);
 
   const featured = games[0];
+  const roomGames = useMemo(() => games.filter((g) => g.kind === 'wasm'), [games]);
 
   return (
     <div className="space-y-10">
@@ -347,7 +375,7 @@ export function GameGrid() {
         ) : (
           <div className="min-h-[360px] animate-pulse rounded-2xl bg-elevated md:col-span-2 md:row-span-2" aria-hidden="true" />
         )}
-        <QuickCreateTile games={games} online={online} />
+        <QuickCreateTile games={roomGames} online={online} />
         <LiveStatsTile rooms={rooms} />
         <OpenRoomsTile rooms={rooms} games={games} online={online} />
       </section>
@@ -357,7 +385,7 @@ export function GameGrid() {
           <h2 id="all-games" className="text-2xl font-extrabold tracking-tight">
             Thư viện game
           </h2>
-          <span className="text-sm text-muted">{games.length} game · chạy bằng WebAssembly</span>
+          <span className="text-sm text-muted">{games.length} game · WebAssembly & web</span>
         </div>
         {!loading && games.length === 0 && !catalogError ? (
           <p className="rounded-2xl border border-dashed border-line-strong p-8 text-center text-sm text-muted">

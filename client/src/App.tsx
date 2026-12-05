@@ -8,9 +8,11 @@ import { Header } from './components/Header';
 import { RoomLobby } from './components/RoomLobby';
 import { SocialPanel } from './components/SocialPanel';
 import { Toaster } from './components/ui/Toaster';
+import { WebGameFrame } from './components/WebGameFrame';
 import { useAuthStore } from './stores/authStore';
 import { useRoomStore } from './stores/roomStore';
 import { useSocialStore } from './stores/socialStore';
+import { useWebPlayStore } from './stores/webPlayStore';
 
 const INVITE_PARAM = 'room';
 const ROOM_ID_RE = /^[0-9a-f]{8}$/;
@@ -43,6 +45,8 @@ export default function App() {
   const joinRoom = useRoomStore((s) => s.joinRoom);
   const clearRoomError = useRoomStore((s) => s.clearError);
   const panelOpen = useSocialStore((s) => s.panelOpen);
+  const webGame = useWebPlayStore((s) => s.game);
+  const closeWebGame = useWebPlayStore((s) => s.close);
 
   useEffect(() => {
     void restore();
@@ -119,6 +123,8 @@ export default function App() {
           <SocialPanel />
         </div>
       )}
+
+      {user && webGame && view !== 'arena' && <WebGameFrame game={webGame} onClose={closeWebGame} />}
 
       {!user && <AuthModal />}
       <Toaster />

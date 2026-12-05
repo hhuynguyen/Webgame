@@ -1,0 +1,37 @@
+# WebTiles game modes offered by the hub's Crawl service. See webserver/config.py in the crawl
+# repository for every option. All player data lives under /data (a Docker volume).
+templates:
+  - id: hub
+    version: "@CRAWL_VERSION@" # filled in by the Dockerfile
+    crawl_binary: ./crawl
+    rcfile_path: /data/rcs/
+    macro_path: /data/rcs/
+    morgue_path: /data/morgue/%n
+    socket_path: /data/sockets
+    dir_path: /data/saves
+    inprogress_path: /data/running
+    ttyrec_path: /data/ttyrecs/%n
+    client_path: ./webserver/game_data/
+    morgue_url: None
+    show_save_info: True
+    allowed_with_hold: True
+
+games:
+  - id: dcss-web
+    template: hub
+    name: Play %v
+  - id: seeded-web
+    template: hub
+    name: Seeded
+    options:
+      - -seed
+  - id: tut-web
+    template: hub
+    name: Tutorial
+    options:
+      - -tutorial
+  - id: sprint-web
+    template: hub
+    name: Sprint
+    options:
+      - -sprint
