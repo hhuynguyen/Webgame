@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GAMES_DIR } from './config.js';
 import { db, type GameRow } from './db.js';
-import type { GameInfo } from './protocol.js';
+import type { GameInfo, GameKind } from './protocol.js';
 import { isRecord } from './util.js';
 
 const GAME_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -15,6 +15,32 @@ interface ManifestMeta {
   description: string | null;
   maxPlayers: number;
   thumbnail: string | null;
+  kind: GameKind;
+  playUrl: string | null;
+}
+
+/** Extra per-game data that is not stored in SQLite. */
+type RuntimeMeta = Pick<ManifestMeta, 'maxPlayers' | 'kind' | 'playUrl'>;
+
+/** Only absolute http(s) URLs: a web game must live on its own origin, never inside the hub's. */
+function parsePlayUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `GAME_URL_<ID>` (id upper-cased, `-` -> `_`) overrides a web game's `url`, e.g. GAME_URL_CRAWL. */
+function envPlayUrl(id: string): string | undefined {
+  return process.env[`GAME_URL_${id.toUpperCase().replace(/-/g, '_')}`];
+}
+
+function parseKind(value: unknown): GameKind | null {
+  if (value === undefined || value === 'wasm') return 'wasm';
+  return value === 'web' ? 'web' : null;
 }
 
 function readManifest(dirName: string): ManifestMeta | null {
@@ -27,6 +53,20 @@ function readManifest(dirName: string): ManifestMeta | null {
       return null;
     }
     if (raw.disabled === true) return null;
+    const kind = parseKind(raw.kind);
+    if (!kind) {
+      console.warn(`[games] ${file}: "kind" must be "wasm" or "web"`);
+      return null;
+    }
+    let playUrl: string | null = null;
+    if (kind === 'web') {
+      const rawUrl = envPlayUrl(dirName) ?? raw.url;
+      playUrl = parsePlayUrl(rawUrl);
+      if (!playUrl) {
+        console.warn(`[games] ${file}: web game needs an absolute http(s) "url" (or GAME_URL_* env), skipping`);
+        return null;
+      }
+    }
     const maxPlayers =
       typeof raw.maxPlayers === 'number' && Number.isInteger(raw.maxPlayers)
         ? Math.min(Math.max(raw.maxPlayers, 1), MAX_PLAYERS_LIMIT)
@@ -37,6 +77,8 @@ function readManifest(dirName: string): ManifestMeta | null {
       description: typeof raw.description === 'string' ? raw.description : null,
       maxPlayers,
       thumbnail: typeof raw.thumbnail === 'string' ? raw.thumbnail : null,
+      kind,
+      playUrl,
     };
   } catch (err) {
     console.warn(`[games] cannot read ${file}:`, err);
@@ -60,7 +102,7 @@ let catalog = new Map<string, GameInfo>();
 
 /** Scans GAMES_DIR for `<id>/game.json`, upserts them into SQLite, rebuilds the in-memory catalog. */
 export function loadGameCatalog(): number {
-  const maxPlayersById = new Map<string, number>();
+  const runtimeById = new Map<string, RuntimeMeta>();
 
   if (fs.existsSync(GAMES_DIR)) {
     for (const entry of fs.readdirSync(GAMES_DIR, { withFileTypes: true })) {
@@ -75,14 +117,14 @@ export function loadGameCatalog(): number {
         `${base}game.json`,
         meta.thumbnail ? `${base}${meta.thumbnail}` : null,
       );
-      maxPlayersById.set(meta.id, meta.maxPlayers);
+      runtimeById.set(meta.id, { maxPlayers: meta.maxPlayers, kind: meta.kind, playUrl: meta.playUrl });
     }
   }
 
   const next = new Map<string, GameInfo>();
   for (const row of selectGames.all()) {
-    const maxPlayers = maxPlayersById.get(row.id);
-    if (maxPlayers === undefined) {
+    const runtime = runtimeById.get(row.id);
+    if (runtime === undefined) {
       deleteGame.run(row.id);
       continue;
     }
@@ -92,7 +134,7 @@ export function loadGameCatalog(): number {
       description: row.description,
       manifestUrl: row.manifest_url,
       thumbnailUrl: row.thumbnail_url,
-      maxPlayers,
+      ...runtime,
     });
   }
   catalog = next;
