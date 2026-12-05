@@ -15,6 +15,7 @@ docker compose -f services/crawl-webtiles/docker-compose.yml up -d --build
 | Env | Default | |
 | --- | --- | --- |
 | `CRAWL_VERSION` | `0.34.1` | git tag of crawl to build |
+| `CRAWL_BIND` | `127.0.0.1` | host interface the port is published on |
 | `CRAWL_PORT` | `8080` | host port |
 | `HUB_URL` | – | hub URL, shown as the lobby link inside WebTiles |
 | `CRAWL_MAX_CONNECTIONS` | `100` | WebTiles connection cap |
