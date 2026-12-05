@@ -8,6 +8,7 @@ import { getGame, listGames, loadGameCatalog } from './games.js';
 import type { GamesResponse } from './protocol.js';
 import { authRouter } from './routes/auth.js';
 import { adminRouter } from './routes/admin.js';
+import { launchRouter } from './routes/launch.js';
 import { savesRouter } from './routes/saves.js';
 import { attachSignaling } from './signaling/rooms.js';
 
@@ -27,6 +28,7 @@ app.use(express.json({ limit: '16kb' }));
 
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/games', launchRouter);
 
 app.get('/api/games', (_req, res) => {
   const body: GamesResponse = { games: listGames() };

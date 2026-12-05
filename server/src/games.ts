@@ -17,6 +17,8 @@ interface ManifestMeta {
   thumbnail: string | null;
   kind: GameKind;
   playUrl: string | null;
+  /** HS256 secret shared with a web game that accepts hub single sign-on (`"sso": true`). */
+  ssoSecret: string | null;
 }
 
 /** Extra per-game data that is not stored in SQLite. */
@@ -36,6 +38,17 @@ function parsePlayUrl(value: unknown): string | null {
 /** `GAME_URL_<ID>` (id upper-cased, `-` -> `_`) overrides a web game's `url`, e.g. GAME_URL_CRAWL. */
 function envPlayUrl(id: string): string | undefined {
   return process.env[`GAME_URL_${id.toUpperCase().replace(/-/g, '_')}`];
+}
+
+const SSO_SECRET_MIN = 32;
+
+/** `GAME_SSO_SECRET_<ID>`: secret for a web game with `"sso": true`; SSO stays off without it. */
+function envSsoSecret(id: string): string | null {
+  const secret = process.env[`GAME_SSO_SECRET_${id.toUpperCase().replace(/-/g, '_')}`];
+  if (!secret) return null;
+  if (secret.length >= SSO_SECRET_MIN) return secret;
+  console.warn(`[games] GAME_SSO_SECRET for "${id}" is shorter than ${SSO_SECRET_MIN} chars, SSO disabled`);
+  return null;
 }
 
 function parseKind(value: unknown): GameKind | null {
@@ -79,6 +92,7 @@ function readManifest(dirName: string): ManifestMeta | null {
       thumbnail: typeof raw.thumbnail === 'string' ? raw.thumbnail : null,
       kind,
       playUrl,
+      ssoSecret: kind === 'web' && raw.sso === true ? envSsoSecret(dirName) : null,
     };
   } catch (err) {
     console.warn(`[games] cannot read ${file}:`, err);
@@ -99,10 +113,12 @@ const selectGames = db.prepare<[], GameRow>('SELECT * FROM games ORDER BY name')
 const deleteGame = db.prepare<[string]>('DELETE FROM games WHERE id = ?');
 
 let catalog = new Map<string, GameInfo>();
+let ssoSecrets = new Map<string, string>();
 
 /** Scans GAMES_DIR for `<id>/game.json`, upserts them into SQLite, rebuilds the in-memory catalog. */
 export function loadGameCatalog(): number {
   const runtimeById = new Map<string, RuntimeMeta>();
+  const nextSso = new Map<string, string>();
 
   if (fs.existsSync(GAMES_DIR)) {
     for (const entry of fs.readdirSync(GAMES_DIR, { withFileTypes: true })) {
@@ -118,6 +134,7 @@ export function loadGameCatalog(): number {
         meta.thumbnail ? `${base}${meta.thumbnail}` : null,
       );
       runtimeById.set(meta.id, { maxPlayers: meta.maxPlayers, kind: meta.kind, playUrl: meta.playUrl });
+      if (meta.ssoSecret) nextSso.set(meta.id, meta.ssoSecret);
     }
   }
 
@@ -138,6 +155,7 @@ export function loadGameCatalog(): number {
     });
   }
   catalog = next;
+  ssoSecrets = nextSso;
   return catalog.size;
 }
 
@@ -147,4 +165,8 @@ export function listGames(): GameInfo[] {
 
 export function getGame(id: string): GameInfo | undefined {
   return catalog.get(id);
+}
+
+export function getSsoSecret(id: string): string | undefined {
+  return ssoSecrets.get(id);
 }
