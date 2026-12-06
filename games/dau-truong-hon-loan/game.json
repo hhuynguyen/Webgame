@@ -1,0 +1,21 @@
+{
+  "abi": 1,
+  "id": "dau-truong-hon-loan",
+  "name": "Đấu Trường Hỗn Loạn",
+  "version": "1.0.0",
+  "description": "Đấu trường một đường 5v5 trên cây cầu giữa vực: 8 tướng với 4 kỹ năng, nhặt Lõi Bạc/Vàng/Lăng Kính khi lên cấp để biến mỗi trận thành một bản build khác nhau. 1-4 người chơi P2P (chia đội hoặc hợp sức), Bot Dễ/Thường/Khó lấp chỗ trống, chơi Solo được.",
+  "wasm": "game.wasm",
+  "canvas": { "width": 1280, "height": 720 },
+  "maxPlayers": 4,
+  "thumbnail": "assets/thumbnail.svg",
+  "assets": [],
+  "tags": ["MOBA", "Action", "Roguelite"],
+  "controls": [
+    { "keys": ["W", "A", "S", "D", "↑", "↓", "←", "→"], "label": "Di chuyển tướng · Sảnh: chọn tướng · Bảng Lõi: chọn thẻ" },
+    { "keys": ["Space", "J"], "label": "Kỹ năng 1 · Xác nhận tướng ở sảnh · Nhận Lõi đang chọn · Chơi lại (chủ phòng)" },
+    { "keys": ["Shift", "K", "C"], "label": "Kỹ năng 2 · Đổi bộ thẻ Lõi · Sảnh: đổi chế độ chia đội/hợp sức (chủ phòng)" },
+    { "keys": ["Z"], "label": "Kỹ năng 3 · Sảnh: đổi độ khó Bot (chủ phòng)" },
+    { "keys": ["X"], "label": "Chiêu cuối · Sảnh: bắt đầu trận (chủ phòng) · Kết thúc: thoát" },
+    { "keys": ["Mouse"], "label": "Ngắm kỹ năng theo con trỏ, bấm thẻ tướng/thẻ Lõi/nút kỹ năng/nút menu" }
+  ]
+}
