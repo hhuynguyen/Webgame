@@ -1,4 +1,4 @@
-import { Gamepad2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAuthStore } from '../stores/authStore';
 
@@ -38,9 +38,16 @@ export function AuthModal() {
         onSubmit={onSubmit}
         className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-surface p-6 shadow-2xl"
       >
-        <div className="flex items-center gap-2 text-lg font-semibold">
-          <Gamepad2 className="h-6 w-6 text-primary-ink" />
-          Game Hub
+        <div className="flex items-center gap-3">
+          <img
+            src="/partybox-logo.jpg"
+            alt="PartyBox"
+            className="h-11 w-11 rounded-xl object-cover shadow-glow ring-1 ring-white/10"
+          />
+          <span className="font-display text-xl font-extrabold tracking-tight">
+            <span className="text-cyan-600 dark:text-[#00e5ff]">Party</span>
+            <span className="text-purple-600 dark:text-[#b23bff]">Box</span>
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-elevated p-1 text-sm">

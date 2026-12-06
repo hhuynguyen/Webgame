@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Gamepad2, KeyRound, LogOut, MessageCircle, Moon, RotateCw, Search, Shield, Sun } from 'lucide-react';
+import { ArrowRight, KeyRound, LogOut, MessageCircle, Moon, RotateCw, Search, Shield, Sun } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useRoomStore, type ConnectionStatus } from '../stores/roomStore';
@@ -131,12 +131,15 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
       <div className="glass mx-auto flex max-w-[1600px] items-center gap-3 rounded-2xl px-3 py-2 shadow-card sm:px-4">
-        <a href="/" className="flex shrink-0 items-center gap-2.5 rounded-xl pr-2" aria-label="Game Hub – trang chủ">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 text-white shadow-glow">
-            <Gamepad2 aria-hidden="true" className="h-5 w-5" strokeWidth={STROKE} />
-          </span>
-          <span className="hidden bg-gradient-to-r from-violet-500 to-cyan-500 bg-clip-text font-display text-lg font-extrabold tracking-tight text-transparent sm:inline">
-            GameHub
+        <a href="/" className="flex shrink-0 items-center gap-2.5 rounded-xl pr-2" aria-label="PartyBox – trang chủ">
+          <img
+            src="/partybox-logo.jpg"
+            alt="PartyBox"
+            className="h-9 w-9 rounded-xl object-cover shadow-glow ring-1 ring-white/10"
+          />
+          <span className="hidden font-display text-lg font-extrabold tracking-tight sm:inline">
+            <span className="text-cyan-600 dark:text-[#00e5ff]">Party</span>
+            <span className="text-purple-600 dark:text-[#b23bff]">Box</span>
           </span>
         </a>
 
