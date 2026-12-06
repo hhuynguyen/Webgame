@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2a4a"/>
+      <stop offset="1" stop-color="#145a7a"/>
+    </linearGradient>
+    <radialGradient id="globe" cx="42%" cy="38%" r="65%">
+      <stop offset="0" stop-color="#4fc3f7"/>
+      <stop offset="1" stop-color="#0d4f8b"/>
+    </radialGradient>
+    <clipPath id="ball"><circle cx="320" cy="210" r="130"/></clipPath>
+  </defs>
+  <rect width="640" height="400" fill="url(#sky)"/>
+  <g fill="#ffffff" opacity="0.5">
+    <circle cx="70" cy="60" r="2"/><circle cx="560" cy="90" r="1.5"/><circle cx="600" cy="320" r="2"/>
+    <circle cx="40" cy="300" r="1.5"/><circle cx="150" cy="140" r="1.2"/><circle cx="500" cy="40" r="1.2"/>
+  </g>
+  <circle cx="320" cy="210" r="130" fill="url(#globe)"/>
+  <g clip-path="url(#ball)" fill="#43a047" opacity="0.9">
+    <path d="M210 120 q40 -30 85 -8 q20 25 -8 48 q-30 10 -38 42 q-25 18 -46 -10 q-18 -40 7 -72z"/>
+    <path d="M330 105 q55 -12 95 20 q15 35 -18 50 q-40 -5 -58 18 q-30 -10 -28 -45 q-4 -25 9 -43z"/>
+    <path d="M300 230 q40 -12 62 14 q8 45 -20 85 q-22 20 -36 -6 q-20 -45 -6 -93z"/>
+    <path d="M400 230 q35 -6 52 20 q-6 28 -34 30 q-26 -12 -18 -50z"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="2" clip-path="url(#ball)">
+    <ellipse cx="320" cy="210" rx="130" ry="45"/>
+    <ellipse cx="320" cy="210" rx="55" ry="130"/>
+    <line x1="190" y1="210" x2="450" y2="210"/>
+  </g>
+  <circle cx="320" cy="210" r="130" fill="none" stroke="#b3e5fc" stroke-opacity="0.6" stroke-width="3"/>
+  <g transform="translate(395 70)">
+    <ellipse cx="0" cy="118" rx="22" ry="7" fill="#000" opacity="0.3"/>
+    <path d="M0 115 C -10 85 -42 60 -42 30 A42 42 0 0 1 42 30 C 42 60 10 85 0 115z" fill="#ef5350" stroke="#fff" stroke-width="4"/>
+    <circle cx="0" cy="30" r="15" fill="#fff"/>
+  </g>
+  <text x="320" y="382" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="800" fill="#e3f2fd" letter-spacing="2">WHERE IN THE WORLD?</text>
+</svg>

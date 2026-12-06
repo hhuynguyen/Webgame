@@ -1,0 +1,27 @@
+{
+  "abi": 1,
+  "kind": "web",
+  "id": "worldguessr",
+  "name": "WorldGuessr",
+  "version": "0.1.0",
+  "description": "Đoán vị trí trên bản đồ thế giới từ ảnh Google Street View. Chơi đơn, đấu trực tuyến 1v1, chuỗi quốc gia và phòng riêng với bạn bè. Chạy trên server WorldGuessr tự host.",
+  "url": "http://localhost:3100/",
+  "credentialless": true,
+  "maxPlayers": 1,
+  "thumbnail": "assets/thumbnail.svg",
+  "tags": [
+    "Geography",
+    "Multiplayer",
+    "Casual"
+  ],
+  "controls": [
+    {
+      "keys": [
+        "Mouse"
+      ],
+      "label": "Kéo để nhìn quanh Street View, bấm bản đồ nhỏ để đặt dấu đoán rồi bấm Guess"
+    }
+  ],
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "source": "https://github.com/codergautam/worldguessr"
+}

@@ -1,0 +1,50 @@
+# docker compose -f services/worldguessr/docker-compose.yml up -d --build
+# Web client: http://localhost:3100/   (API :3101, WebSocket :3102, auth :3104)
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - wg-mongo:/data/db
+    mem_limit: ${WG_MONGO_MEM_LIMIT:-1g}
+
+  server:
+    build:
+      context: .
+      target: server
+      args: &build-args
+        WG_COMMIT: ${WG_COMMIT:-ee312e06191443eee39e7ccee1fd5582621f2260}
+        NEXT_PUBLIC_API_URL: ${WG_API_HOST:-localhost:3101}
+        NEXT_PUBLIC_WS_HOST: ${WG_WS_HOST:-localhost:3102}
+        NEXT_PUBLIC_AUTH_URL: ${WG_AUTH_HOST:-localhost:3104}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${WG_GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      MONGODB: mongodb://mongo:27017/worldguessr
+      # Google sign-in (accounts, ranked duels) stays off until both are set.
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${WG_GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${WG_GOOGLE_CLIENT_SECRET:-}
+    ports:
+      # Loopback only by default: expose through a TLS reverse proxy, or set WG_BIND=0.0.0.0.
+      - "${WG_BIND:-127.0.0.1}:${WG_API_PORT:-3101}:3001"
+      - "${WG_BIND:-127.0.0.1}:${WG_WS_PORT:-3102}:3002"
+      - "${WG_BIND:-127.0.0.1}:${WG_AUTH_PORT:-3104}:3004"
+    mem_limit: ${WG_SERVER_MEM_LIMIT:-1536m}
+
+  web:
+    build:
+      context: .
+      target: web
+      args: *build-args
+    restart: unless-stopped
+    environment:
+      # Origin of the PartyBox hub, the only other site allowed to frame the game.
+      HUB_ORIGIN: ${HUB_ORIGIN:-http://localhost:5173 http://localhost:3001}
+    ports:
+      - "${WG_BIND:-127.0.0.1}:${WG_WEB_PORT:-3100}:8080"
+    mem_limit: 128m
+
+volumes:
+  wg-mongo:

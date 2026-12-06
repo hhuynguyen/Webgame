@@ -80,6 +80,11 @@ export interface GameInfo {
   kind: GameKind;
   /** Only for `kind: 'web'`: absolute http(s) URL of the embedded client. */
   playUrl: string | null;
+  /**
+   * Only for `kind: 'web'`: embed as a credentialless iframe. For clients that themselves embed
+   * third-party frames without CORP/COEP headers (the hub page is cross-origin isolated).
+   */
+  credentialless: boolean;
 }
 
 export interface LaunchResponse {

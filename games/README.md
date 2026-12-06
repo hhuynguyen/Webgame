@@ -146,4 +146,9 @@ opens `url` full-window in a sandboxed iframe; they have no hub rooms and no `wa
 - `"sso": true`: the hub opens `<url>/hub-sso?token=<jwt>` instead, a one-time HS256 token
   (`aud: "webgame-sso"`, `sub`: hub user id, `name`: username, 60 s) signed with
   `GAME_SSO_SECRET_<ID>` (>= 32 chars). Without that env var the plain `url` is used.
-- The backing service is deployed separately, see `services/` (e.g. `services/crawl-webtiles`).
+- The hub page is cross-origin isolated (`COEP: require-corp`), so the game's pages must send
+  COEP/CORP headers to load in the iframe. A game that embeds third-party frames without those
+  headers (e.g. Google Street View) sets `"credentialless": true` instead: the hub uses a
+  credentialless iframe (Chromium only, ephemeral cookies/storage) and offers a new-tab link in
+  other browsers. Example: `games/worldguessr`.
+- The backing service is deployed separately, see `services/` (e.g. `services/crawl-webtiles`, `services/worldguessr`).

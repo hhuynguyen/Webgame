@@ -17,12 +17,14 @@ interface ManifestMeta {
   thumbnail: string | null;
   kind: GameKind;
   playUrl: string | null;
+  /** Web game embedded as a credentialless iframe (`"credentialless": true`), exempt from the hub's COEP. */
+  credentialless: boolean;
   /** HS256 secret shared with a web game that accepts hub single sign-on (`"sso": true`). */
   ssoSecret: string | null;
 }
 
 /** Extra per-game data that is not stored in SQLite. */
-type RuntimeMeta = Pick<ManifestMeta, 'maxPlayers' | 'kind' | 'playUrl'>;
+type RuntimeMeta = Pick<ManifestMeta, 'maxPlayers' | 'kind' | 'playUrl' | 'credentialless'>;
 
 /** Only absolute http(s) URLs: a web game must live on its own origin, never inside the hub's. */
 function parsePlayUrl(value: unknown): string | null {
@@ -92,6 +94,7 @@ function readManifest(dirName: string): ManifestMeta | null {
       thumbnail: typeof raw.thumbnail === 'string' ? raw.thumbnail : null,
       kind,
       playUrl,
+      credentialless: kind === 'web' && raw.credentialless === true,
       ssoSecret: kind === 'web' && raw.sso === true ? envSsoSecret(dirName) : null,
     };
   } catch (err) {
@@ -133,7 +136,12 @@ export function loadGameCatalog(): number {
         `${base}game.json`,
         meta.thumbnail ? `${base}${meta.thumbnail}` : null,
       );
-      runtimeById.set(meta.id, { maxPlayers: meta.maxPlayers, kind: meta.kind, playUrl: meta.playUrl });
+      runtimeById.set(meta.id, {
+        maxPlayers: meta.maxPlayers,
+        kind: meta.kind,
+        playUrl: meta.playUrl,
+        credentialless: meta.credentialless,
+      });
       if (meta.ssoSecret) nextSso.set(meta.id, meta.ssoSecret);
     }
   }
