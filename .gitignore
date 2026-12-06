@@ -2,8 +2,5 @@ node_modules/
 dist/
 server/data/
 games/**/*.wasm
-games/red-alert/data/
-games/red-alert/ra.js
-games/red-alert/ra.data
 *.log
 .env
