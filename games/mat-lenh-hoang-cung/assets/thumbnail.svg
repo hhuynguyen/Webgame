@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#5e1414"/>
+      <stop offset="1" stop-color="#1e0808"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <g id="mandarin">
+      <ellipse cx="0" cy="22" rx="30" ry="22"/>
+      <rect x="-26" y="22" width="52" height="4" fill="#e8b84a"/>
+      <ellipse cx="0" cy="4" rx="12" ry="6" fill="#f3e6c8"/>
+      <ellipse cx="0" cy="-10" rx="13" ry="14" fill="#f0c9a0"/>
+      <rect x="-14" y="-32" width="28" height="15" rx="5" fill="#151515"/>
+      <rect x="-15" y="-21" width="30" height="3" fill="#e8b84a"/>
+      <ellipse cx="-24" cy="-27" rx="11" ry="4.5" fill="#151515"/>
+      <ellipse cx="24" cy="-27" rx="11" ry="4.5" fill="#151515"/>
+    </g>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="215" rx="250" ry="110" fill="#3a1010" stroke="#e8b84a" stroke-width="3"/>
+  <ellipse cx="320" cy="215" rx="200" ry="80" fill="#7a1c1c" stroke="#e8b84a" stroke-width="1.5"/>
+  <use href="#mandarin" x="120" y="200" fill="#3f7fd9"/>
+  <use href="#mandarin" x="200" y="140" fill="#3fa37a"/>
+  <use href="#mandarin" x="440" y="140" fill="#e0a030"/>
+  <use href="#mandarin" x="520" y="200" fill="#5a2a6a"/>
+  <use href="#mandarin" x="320" y="300" fill="#2bb5c4"/>
+  <g filter="url(#glow)">
+    <rect x="258" y="190" width="56" height="50" rx="8" fill="#d8483a" transform="rotate(-8 286 215)"/>
+    <rect x="326" y="190" width="56" height="50" rx="8" fill="#5a2a6a" transform="rotate(7 354 215)"/>
+  </g>
+  <text x="286" y="222" font-family="sans-serif" font-weight="bold" font-size="14" fill="#f3e6c8" text-anchor="middle">TRUNG</text>
+  <text x="354" y="222" font-family="sans-serif" font-weight="bold" font-size="14" fill="#f3e6c8" text-anchor="middle">PHẢN</text>
+  <text x="320" y="62" font-family="serif" font-weight="bold" font-size="42" fill="#e8b84a" text-anchor="middle" filter="url(#glow)">MẬT LỆNH HOÀNG CUNG</text>
+  <text x="320" y="92" font-family="sans-serif" font-size="17" fill="#f3e6c8" text-anchor="middle">Ai là Gian Thần? · 1–8 người · ẩn vai · bỏ phiếu · đóng ấn</text>
+</svg>

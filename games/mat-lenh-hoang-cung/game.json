@@ -1,0 +1,22 @@
+{
+  "abi": 1,
+  "id": "mat-lenh-hoang-cung",
+  "name": "Mật Lệnh Hoàng Cung",
+  "version": "1.0.0",
+  "description": "Game ẩn vai 1-8 người (5-8 ghế, bot lấp chỗ): Trung Thần thông qua 3 chiếu chỉ, Gian Thần ẩn mình đóng ấn Phản. Tể Tướng đề cử đoàn, cả triều bỏ phiếu, Ngự Sử điều tra bí mật. Chơi P2P hoặc Solo cùng bot Dễ/Khó.",
+  "wasm": "game.wasm",
+  "canvas": { "width": 1280, "height": 720 },
+  "maxPlayers": 8,
+  "thumbnail": "assets/thumbnail.svg",
+  "assets": [],
+  "tags": ["Party", "Bluff", "Board"],
+  "controls": [
+    { "keys": ["Mouse"], "label": "Bấm ghế để chọn/đề cử, bấm nút để bỏ phiếu, đóng ấn, nghi ngờ, điều tra" },
+    { "keys": ["←", "→", "A", "D"], "label": "Di chuyển con trỏ giữa các ghế" },
+    { "keys": ["Space", "J"], "label": "Tể Tướng: thêm/bớt ghế vào đoàn · Bỏ phiếu Chuẩn · Đóng ấn Trung · Bắt đầu/Chơi lại (chủ phòng)" },
+    { "keys": ["Shift", "K", "C"], "label": "Bỏ phiếu Bác · Đóng ấn Phản (chỉ Gian Thần) · Tể Tướng chọn lại" },
+    { "keys": ["X"], "label": "Tể Tướng trình tấu đoàn đã chọn" },
+    { "keys": ["Z"], "label": "Đánh dấu / bỏ nghi ngờ ghế đang chọn" },
+    { "keys": ["S", "↓"], "label": "Ngự Sử điều tra phe của ghế đang chọn (1 lần/ván) · Sảnh: đổi độ khó bot" }
+  ]
+}
